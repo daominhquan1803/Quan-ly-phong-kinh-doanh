@@ -19,6 +19,7 @@ export * from "@prisma/client";
 export * from "./customer-match";
 export * from "./employee-match";
 export * from "./po-delivery-sync";
+export * from "./po-line-state";
 export * from "./po-tracking-from-orders";
 export * from "./po-tracking-import";
 export * from "./quote-color";

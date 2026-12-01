@@ -1405,6 +1405,20 @@ model PoTrackingLine {
   // theo dõi SL giao và hạn giao. Đặt khi đồng bộ đơn AMIS (xem sample-lines.ts, po-tracking-from-orders.ts).
   isSample Boolean @default(false)
 
+  // Đơn tồn: giao dần theo lịch khách, không tính trễ trừ đợt đã hẹn (stockNext*). Xem po-line-state.ts.
+  isStock          Boolean   @default(false)
+  stockByName      String?
+  stockAt          DateTime?
+  stockNote        String?
+  stockNextDate    DateTime?
+  stockNextQty     Decimal?  @db.Decimal(14, 2)
+  stockNextBaseQty Decimal?  @db.Decimal(14, 2)
+
+  // Tổng phần đã huỷ còn hiệu lực (cộng từ po_line_cancellations).
+  cancelledQty     Decimal @default(0) @db.Decimal(14, 2)
+  cancelledValue   Decimal @default(0) @db.Decimal(18, 2)
+  cancelledForLate Boolean @default(false)
+
   importBatchId String?
   importBatch   PoTrackingImportBatch? @relation(fields: [importBatchId], references: [id])
   createdAt     DateTime               @default(now())
@@ -1412,11 +1426,32 @@ model PoTrackingLine {
 
   deliveryEvents PoDeliveryEvent[]
   delayReason    DeliveryDelayReason?
+  cancellations  PoLineCancellation[]
 
   @@index([salesEmployeeId])
   @@index([poDate])
   @@index([poCode])
   @@map("po_tracking_lines")
+}
+
+model PoLineCancellation {
+  id            String         @id @default(cuid())
+  lineId        String
+  line          PoTrackingLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  qty           Decimal        @db.Decimal(14, 2)
+  value         Decimal        @db.Decimal(18, 2)
+  reason        String // KHACH_KHONG_LAY | LEN_PHIEN_BAN | GIAO_TRE | KHAC
+  source        String // PKD | KHO
+  note          String?
+  stockStatus   String? // KHONG_CO | TRONG_KHO | DA_TIEU_HUY | DA_BAN_LAI
+  createdById   String
+  createdByName String
+  createdAt     DateTime       @default(now())
+  revokedAt     DateTime?
+  revokedByName String?
+
+  @@index([lineId])
+  @@map("po_line_cancellations")
 }
 
 // 1 dòng = 1 đợt giao hàng thật (tách từ 3 cột "Ngày/SL/Giá trị giao lần 1/2/3" của

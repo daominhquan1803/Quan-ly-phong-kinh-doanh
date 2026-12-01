@@ -1,6 +1,7 @@
 import * as XLSX from "xlsx";
 import { prisma } from "./index";
 import { zeroSampleLineValues } from "./sample-lines";
+import { reapplyCancellations } from "./po-line-state";
 import {
   getSlipAggForAllLines,
   baselineSlipCutoff,
@@ -314,6 +315,7 @@ export async function importPoTrackingRows(rows: ParsedPoTrackingRow[], batchId:
     await Promise.all(chunk.map(({ r, naturalKey }) => processRow(r, naturalKey)));
   }
 
+  await reapplyCancellations(); // file Excel ghi đè số còn nợ, phải trừ lại phần đã huỷ
   await zeroSampleLineValues(); // hàng mẫu không tính doanh số dù file Excel ghi giá trị
   await prisma.poTrackingImportBatch.update({
     where: { id: batchId },

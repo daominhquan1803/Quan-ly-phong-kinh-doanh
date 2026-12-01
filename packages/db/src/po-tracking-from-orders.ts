@@ -1,6 +1,7 @@
 import { prisma } from "./index";
 import { computeLineDeliveryFields, getSlipAggForAllLines, stripItemCodeVersionSuffix } from "./po-delivery-sync";
 import { zeroSampleLineValues } from "./sample-lines";
+import { reapplyCancellations } from "./po-line-state";
 
 /**
  * Đồng bộ PoTrackingLine (Tiến độ giao hàng) TRỰC TIẾP từ Order/OrderItem đã đồng bộ AMIS —
@@ -118,6 +119,8 @@ export async function syncPoTrackingFromOrders(orderCodes?: string[]): Promise<S
         contractPrice: true,
         requestedDeliveryDate: true,
         note: true,
+        isStock: true,
+        _count: { select: { cancellations: true } },
       },
       orderBy: { naturalKey: "asc" },
     });
@@ -288,7 +291,8 @@ export async function syncPoTrackingFromOrders(orderCodes?: string[]): Promise<S
       // Không còn mã này trong đơn AMIS: dòng thừa vẫn cộng vào tổng G.Trị PO (Tổng quan/Báo cáo/KPI Admin) nên XOÁ hẳn nếu chưa có đợt giao nào;
       // nếu còn đợt giao (kể cả đợt cũ không tính) thì chỉ đóng để người rà soát.
       const events = await prisma.poDeliveryEvent.count({ where: { lineId: l.id } });
-      if (events === 0) {
+      // Dòng đã đánh dấu tồn hoặc có lịch sử huỷ thì giữ lại, xoá là mất dữ liệu.
+      if (events === 0 && !l.isStock && !l._count?.cancellations) {
         await prisma.poTrackingLine.delete({ where: { id: l.id } });
         staleLinesClosed++;
         continue;
@@ -306,6 +310,7 @@ export async function syncPoTrackingFromOrders(orderCodes?: string[]): Promise<S
     }
   }
 
+  await reapplyCancellations(); // đồng bộ AMIS ghi đè số còn nợ, phải trừ lại phần đã huỷ
   await zeroSampleLineValues(); // chắc chắn hàng mẫu không mang giá trị (kể cả đợt giao từ file Excel / phiếu cũ)
   return { ordersScanned: orders.length, linesCreated, linesUpdated, linesMigrated, ambiguousGroups, staleLinesClosed };
 }

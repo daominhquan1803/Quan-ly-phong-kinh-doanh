@@ -1,4 +1,4 @@
-import { prisma, normPoStatus, effectiveDeadline } from "@hoanggia/db";
+import { prisma, normPoStatus, effectiveDeadline, STOCK_SELECT } from "@hoanggia/db";
 import { daysUntilDeadline } from "@/lib/order-status";
 import { progressFor } from "@/lib/production-match";
 import { dataSinceOf } from "@/lib/old-po";
@@ -19,7 +19,7 @@ export async function loadProductionLines(where: Record<string, unknown> = {}) {
 
   const poLines = await prisma.poTrackingLine.findMany({
     where: { salesEmployeeId: { not: null }, ...where, OR: [{ statusRaw: null }, { statusRaw: { not: "Kết thúc" } }] },
-    select: { poCode: true, poDate: true, itemCode: true, itemName: true, customerCode: true, statusRaw: true, remainingQty: true, requestedDeliveryDate: true, delayReason: { select: { category: true, status: true, newDeliveryDate: true } }, salesEmployeeId: true, salesEmployee: { select: { name: true } } },
+    select: { ...STOCK_SELECT, poCode: true, poDate: true,itemCode: true, itemName: true, customerCode: true, statusRaw: true, remainingQty: true, requestedDeliveryDate: true, delayReason: { select: { category: true, status: true, newDeliveryDate: true } }, salesEmployeeId: true, salesEmployee: { select: { name: true } } },
   });
   const closed = normPoStatus("Kết thúc");
   const tomorrow = vnTomorrow();
@@ -27,7 +27,8 @@ export async function loadProductionLines(where: Record<string, unknown> = {}) {
   const lines = poLines
     .filter((l) => normPoStatus(l.statusRaw) !== closed)
     .map((l) => {
-      const dueOn = effectiveDeadline(l.requestedDeliveryDate, l.delayReason);
+      const dueOn = effectiveDeadline(l.requestedDeliveryDate, l.delayReason, l);
+      const progress = progressFor(l, rows, daysUntilDeadline(dueOn), tomorrow, dataSince);
       return {
         poCode: l.poCode,
         itemCode: l.itemCode,
@@ -37,7 +38,10 @@ export async function loadProductionLines(where: Record<string, unknown> = {}) {
         salesEmployeeName: l.salesEmployee?.name ?? null,
         remainingQty: l.remainingQty == null ? null : Number(l.remainingQty),
         dueOn,
-        ...progressFor(l, rows, daysUntilDeadline(dueOn), tomorrow, dataSince),
+        ...progress,
+        // Đơn tồn chưa hẹn đợt: xong mà chưa giao là bình thường, không cảnh báo.
+        alert: l.isStock && !dueOn ? null : progress.alert,
+        isStock: !!l.isStock,
       };
     })
     // Trang sản xuất không có dữ liệu hàng thương mại nên không thống kê ở đây.

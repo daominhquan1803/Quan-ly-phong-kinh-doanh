@@ -7,6 +7,7 @@ vi.mock("@hoanggia/db", () => ({
   prisma: { productionLine: { findMany: h.prod }, poTrackingLine: { findMany: h.po } },
   normPoStatus: (s: string | null) => (s ?? "").trim().toLowerCase(),
   effectiveDeadline: (d: Date | null) => d,
+  STOCK_SELECT: {},
   stripItemCodeVersionSuffix: (s: string) => s.replace(/\.\d+$/, ""),
 }));
 

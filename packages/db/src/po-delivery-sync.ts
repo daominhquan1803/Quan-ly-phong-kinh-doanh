@@ -9,11 +9,34 @@ export function normPoStatus(s: string | null | undefined): string {
  * Hạn giao hiệu lực của 1 dòng PO: nếu admin đã nhập lý do "Khách đổi lịch" kèm ngày khách hẹn mới và Trưởng phòng ĐÃ DUYỆT thì
  * lấy ngày mới, ngược lại giữ hạn gốc trên AMIS. Lý do khác (sản xuất, kế hoạch, vận chuyển, admin...) KHÔNG đổi hạn — vẫn tính trễ.
  */
+export interface StockFields {
+  isStock?: boolean | null;
+  stockNextDate?: Date | null;
+  stockNextQty?: unknown;
+  stockNextBaseQty?: unknown;
+  totalDeliveredQty?: unknown;
+}
+
+export const STOCK_SELECT = {
+  isStock: true,
+  stockNextDate: true,
+  stockNextQty: true,
+  stockNextBaseQty: true,
+  totalDeliveredQty: true,
+} as const;
+
 export function effectiveDeadline(
   requested: Date | null,
-  reason: { category: string; status: string; newDeliveryDate: Date | null } | null | undefined
+  reason: { category: string; status: string; newDeliveryDate: Date | null } | null | undefined,
+  stock?: StockFields
 ): Date | null {
-  if (reason && reason.status === "APPROVED" && reason.category === "KHACH_DOI_LICH" && reason.newDeliveryDate) {
+  // Đơn tồn: chỉ có hạn khi khách đã hẹn một đợt và đợt đó chưa giao đủ.
+  // ponytail: đợt đã giao đủ thì bỏ khỏi tỷ lệ đúng hạn, không chấm đúng/trễ cho từng đợt cũ.
+  if (stock?.isStock) {
+    const got = Number(stock.totalDeliveredQty ?? 0) - Number(stock.stockNextBaseQty ?? 0);
+    return stock.stockNextDate && got < Number(stock.stockNextQty ?? 0) ? stock.stockNextDate : null;
+  }
+  if (reason&& reason.status === "APPROVED" && reason.category === "KHACH_DOI_LICH" && reason.newDeliveryDate) {
     return reason.newDeliveryDate;
   }
   return requested;
@@ -60,6 +83,7 @@ export async function getPoAggregates(
       customerCode: true,
       requestedDeliveryDate: true,
       delayReason: { select: { category: true, status: true, newDeliveryDate: true } },
+      ...STOCK_SELECT,
       statusRaw: true,
       remainingValue: true,
       poValue: true,
@@ -97,7 +121,7 @@ export async function getPoAggregates(
       agg.manualCloseReason = l.manualCloseReason;
     }
 
-    const deadline = effectiveDeadline(l.requestedDeliveryDate, l.delayReason);
+    const deadline = effectiveDeadline(l.requestedDeliveryDate, l.delayReason, l);
     const isLineOpen = normPoStatus(l.statusRaw) !== PO_CLOSED_STATUS;
     if (isLineOpen) {
       agg.isOpen = true;
@@ -226,14 +250,20 @@ export function computeLineDeliveryFields(
     manuallyClosed: boolean;
     // Hàng mẫu: giá trị luôn 0 nên KHÔNG được coi là "hết giá trị còn lại" — chỉ đóng khi giao đủ SL / đóng tay.
     isSample?: boolean;
+    cancelledQty?: number;
+    cancelledValue?: number;
   },
   slipAgg: SlipAgg
 ): LineDeliveryFields {
   const deliveredValue = line.baselineDeliveredValue + slipAgg.value;
   const totalDeliveredQty = (line.baselineDeliveredQty ?? 0) + slipAgg.qty;
-  const remainingValue = Math.max(line.poValue - deliveredValue, 0);
-  const remainingQty = line.poQuantity != null ? Math.max(line.poQuantity - totalDeliveredQty, 0) : null;
-  const fullyDelivered = line.poQuantity != null ? totalDeliveredQty >= line.poQuantity : deliveredValue >= line.poValue;
+  // Phần đã huỷ không còn nợ khách (po-line-state.ts).
+  const cancelledQty = line.cancelledQty ?? 0;
+  const cancelledValue = line.cancelledValue ?? 0;
+  const remainingValue = Math.max(line.poValue - deliveredValue - cancelledValue, 0);
+  const remainingQty = line.poQuantity != null ? Math.max(line.poQuantity - totalDeliveredQty - cancelledQty, 0) : null;
+  const fullyDelivered =
+    line.poQuantity != null ? totalDeliveredQty + cancelledQty >= line.poQuantity - 1e-9 : deliveredValue + cancelledValue >= line.poValue;
   // Hết giá trị còn lại (remainingValue = 0) thì cũng coi là xong, KỂ CẢ khi SL PO (nếu có)
   // chưa khớp đúng số đã giao — 1 số dòng lệch SL nhỏ do làm tròn/điều chỉnh giá không còn ý
   // nghĩa về tiền, theo anh Quân xác nhận: hết giá trị chưa giao thì không cần giao tiếp nữa.
@@ -264,6 +294,8 @@ export async function recomputeLineDeliveryFields(lineId: string): Promise<void>
       baselineClosed: true,
       manuallyClosed: true,
       isSample: true,
+      cancelledQty: true,
+      cancelledValue: true,
       importBatch: { select: { createdAt: true } },
     },
   });
@@ -278,6 +310,8 @@ export async function recomputeLineDeliveryFields(lineId: string): Promise<void>
       baselineClosed: line.baselineClosed,
       manuallyClosed: line.manuallyClosed,
       isSample: line.isSample,
+      cancelledQty: Number(line.cancelledQty ?? 0),
+      cancelledValue: Number(line.cancelledValue ?? 0),
     },
     slipAgg
   );
@@ -396,6 +430,7 @@ const CANDIDATE_LINE_SELECT = {
   poQuantity: true,
   salesEmployeeId: true,
   baselineDeliveredQty: true,
+  cancelledQty: true,
   // Mốc nhập file PO tracking gần nhất của dòng — đợt giao Phiếu đi hàng có ngày TRƯỚC mốc này đã nằm
   // trong "nền" rồi, không ghi lại (xem createEvent trong applyShipmentSlipDeliveries).
   importBatch: { select: { createdAt: true } },
@@ -584,7 +619,7 @@ export async function applyShipmentSlipDeliveries(
       // otherSlipAgg đã gồm cả đợt vừa ghi ở các dòng hàng trước của chính phiếu này (đã nằm trong DB) — cộng thêm
       // lần nữa là trừ hai lần, số giao bị dồn vào dòng cuối (lỗi D11.26DT08A, 28/11/2026).
       const used = Number(c.baselineDeliveredQty ?? 0) + otherSlipAgg.qty;
-      allocCandidates.push({ lineId: c.id, capacity: Number(c.poQuantity) - used });
+      allocCandidates.push({ lineId: c.id, capacity: Number(c.poQuantity) - used - Number(c.cancelledQty ?? 0) });
     }
 
     const allocations = allocateQtyAcrossLines(qty, allocCandidates);

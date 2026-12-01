@@ -1,7 +1,7 @@
 import { prisma } from "@hoanggia/db";
 import { getMonthWeekRanges } from "./week-plan";
 import { CONFIRM_FROM, confirmInfo, isConfirmError } from "./order-confirmation";
-import { closedInTime, type ManualClose } from "./delivery-late";
+import { closedInTime, owedQty, type ManualClose } from "./delivery-late";
 import { loadOldPoFilter } from "./old-po";
 
 /**
@@ -203,6 +203,9 @@ async function loadPeriodData(start: Date, endExcl: Date, adminId: string, now: 
         poQuantity: true,
         poValue: true,
         poDate: true,
+        isStock: true,
+        cancelledQty: true,
+        cancelledForLate: true,
         manuallyClosed: true,
         manuallyClosedAt: true,
         manuallyClosedByUserId: true,
@@ -217,21 +220,21 @@ async function loadPeriodData(start: Date, endExcl: Date, adminId: string, now: 
     prisma.defectReport.count({ where: { reportDate: { gte: start, lt: endExcl }, otherResponsible: null, responsibles: { some: { userId: adminId } } } }),
     countOrderConfirmErrors(start, endExcl, now),
   ]);
-  const lineRows: LineIn[] = lines.map((l) => ({
+  const lineRows: LineIn[] = lines.filter((l) => owedQty(l) > 0).map((l) => ({
     id: l.id,
     poCode: l.poCode,
     itemCode: l.itemCode,
     itemName: l.itemName,
     customerCode: l.customerCode,
     requestedDeliveryDate: l.requestedDeliveryDate!,
-    poQuantity: Number(l.poQuantity),
+    poQuantity: owedQty(l),
     poValue: Number(l.poValue),
     events: l.deliveryEvents.map((e) => ({ eventDate: e.eventDate, quantity: Number(e.quantity) })),
     reason: l.delayReason,
     manuallyClosed: l.manuallyClosed,
     manuallyClosedAt: l.manuallyClosedAt,
     manuallyClosedByUserId: l.manuallyClosedByUserId,
-    oldPo: oldPo.ignore(l),
+    oldPo: oldPo.ignore(l) || !!l.isStock, // đơn tồn: không tính trễ
   }));
   return { payments, slips, lines: lineRows, complaints, adminDefects: defectCount + confirmErrors, defectCount, confirmErrors };
 }

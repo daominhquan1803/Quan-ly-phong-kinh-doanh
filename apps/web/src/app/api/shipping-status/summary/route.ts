@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma, getPoAggregates, effectiveDeadline, normPoStatus, PO_CLOSED_STATUS, type PoAggregate } from "@hoanggia/db";
+import { prisma, getPoAggregates, effectiveDeadline, normPoStatus, PO_CLOSED_STATUS, STOCK_SELECT, type PoAggregate } from "@hoanggia/db";
 import { onTimeRate } from "@/lib/delivery-late";
 import { loadOldPoFilter } from "@/lib/production-lines";
 import { requireSession, scopeByOwner, UnauthorizedError } from "@/lib/rbac";
@@ -73,7 +73,8 @@ export async function GET(req: NextRequest) {
         poDate: true,
         statusRaw: true,
         poQuantity: true,
-        totalDeliveredQty: true,
+        ...STOCK_SELECT,
+        cancelledForLate: true,
         requestedDeliveryDate: true,
         delayReason: { select: { category: true, status: true, newDeliveryDate: true } },
         manuallyClosed: true,
@@ -86,7 +87,8 @@ export async function GET(req: NextRequest) {
     const rateOldPo = await loadOldPoFilter();
     const onTimeRatePct = onTimeRate(
       rateRows.map((l) => ({
-        dueOn: effectiveDeadline(l.requestedDeliveryDate, l.delayReason),
+        dueOn: effectiveDeadline(l.requestedDeliveryDate, l.delayReason, l),
+        cancelledForLate: l.cancelledForLate,
         isOpen: normPoStatus(l.statusRaw) !== PO_CLOSED_STATUS,
         poQuantity: l.poQuantity == null ? null : Number(l.poQuantity),
         deliveredQty: Number(l.totalDeliveredQty ?? 0),

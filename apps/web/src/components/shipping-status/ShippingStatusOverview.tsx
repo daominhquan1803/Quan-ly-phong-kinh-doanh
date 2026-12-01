@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { promptDialog } from "@/components/ux/confirm";
+import { LineStateDialog } from "./LineStatePanel";
 import { toast } from "@/components/ux/toast";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn, formatCurrencyVND, formatDateVN } from "@/lib/utils";
@@ -92,6 +93,7 @@ export function ShippingStatusOverview({ isAdmin }: { isAdmin: boolean }) {
   const [sort, setSort] = useState<SortState<SortField>>({ field: null, dir: "asc" });
   const [pendingCodes, setPendingCodes] = useState<Set<string>>(new Set());
   const [uploading, setUploading] = useState(false);
+  const [lineStatePo, setLineStatePo] = useState<string | null>(null);
   const [uploadResult, setUploadResult] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -501,6 +503,8 @@ export function ShippingStatusOverview({ isAdmin }: { isAdmin: boolean }) {
         </div>
       )}
 
+      {lineStatePo && <LineStateDialog poCode={lineStatePo} onClose={() => setLineStatePo(null)} />}
+
       {/* Tabs Đơn Quá Hạn / Sắp Tới Hạn */}
       <div>
         <div className="flex gap-3 mb-3">
@@ -613,7 +617,13 @@ export function ShippingStatusOverview({ isAdmin }: { isAdmin: boolean }) {
                     <td className="px-5 py-3 align-middle text-right font-mono font-bold text-ink">
                       {formatCurrencyVND(o.remainingValue)}
                     </td>
-                    <td className="px-5 py-3 align-middle text-right">
+                    <td className="px-5 py-3 align-middle text-right whitespace-nowrap">
+                      <button
+                        onClick={() => setLineStatePo(o.orderCode)}
+                        className="mr-2 rounded-lg border border-gray-200/90 bg-navy-50/70 px-2.5 py-1 text-xs font-semibold text-ink2 hover:border-brandRed-600 hover:text-ink transition-all"
+                      >
+                        Tồn / Huỷ
+                      </button>
                       <button
                         onClick={() => setPoClosed(o.orderCode, true)}
                         disabled={pendingCodes.has(o.orderCode)}
