@@ -60,6 +60,29 @@ describe("parseDebtPaymentsExcel — file THU TIEN BAN HANG có dòng tiêu đ�
   });
 });
 
+describe("parseDebtPaymentsExcel — mẫu MISA tiêu đề 2 dòng, và mẫu lạ", () => {
+  const head = ["Tên nhóm khách hàng ", "Mã khách hàng", "Tên khách hàng", "Ngày hạch toán", "Số chứng từ", "Diễn giải", "TK công nợ", "TK đối ứng", ""];
+  const rows: (string | number)[][] = [
+    head,
+    ["", "", "", "", "", "", "", "", "Có"],
+    ["Ngô Thanh Tùng", "CAUVONGVIET", "Cầu Vồng Việt", 46327, "NTTK01485", "Thu tiền theo hóa đơn 00003222", "131", "112105", 4590000],
+    ["Ngô Thanh Tùng", "CAUVONGVIET", "Cầu Vồng Việt", 46327, "BTL001", "Hàng bán trả lại", "131", "5212", 100000],
+    ["Tổng cộng", "", "", "", "", "", "", "", 4690000],
+  ];
+
+  it("lấy tiền ở cột Có, bỏ dòng tổng, loại dòng không qua quỹ/ngân hàng", () => {
+    const { rows: parsed, errors } = parseDebtPaymentsExcel(makeBuffer(rows));
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]).toMatchObject({ amount: 4590000, customerCode: "CAUVONGVIET", candidateInvoiceNumbers: ["00003222"] });
+    expect(parsed[0].paymentDate?.getDate()).toBe(1);
+    expect(errors.map((e) => e.rowNumber)).toEqual([4]);
+  });
+
+  it("mẫu không nhận ra -> báo lỗi, không đoán cột", () => {
+    expect(() => parseDebtPaymentsExcel(makeBuffer([["NVKD", "Mã", "Tên", 46327, "NTTK01485", "x"]]))).toThrow("Không nhận ra mẫu");
+  });
+});
+
 describe("sourceHash chống trùng", () => {
   const rows: (string | number)[][] = [
     ["2026-09-04", "E.JNC FILTER", "CÔNG TY TNHH JNC FILTER VIỆT NAM", "theo hóa đơn 00002337", 1944000, "", ""],

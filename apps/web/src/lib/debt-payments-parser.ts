@@ -38,6 +38,8 @@ interface ColMap {
   description: number;
   amount: number;
   note: number;
+  // Chỉ có ở mẫu MISA: tài khoản đối ứng, để loại dòng không phải tiền vào quỹ/ngân hàng.
+  contra?: number;
 }
 
 /** Cột trong file "Tiền về" kiểu cũ không có dòng tiêu đề — vị trí cột cố định theo mẫu thật: Ngày, Mã
@@ -51,12 +53,18 @@ function detectHeader(rows: unknown[][]): { headerIdx: number; cols: ColMap } | 
   for (let i = 0; i < Math.min(rows.length, 10); i++) {
     const labels = rows[i].map((c) => paymentDescKey(String(c ?? "")));
     const find = (...names: string[]) => labels.findIndex((l) => names.includes(l));
-    const amount = find("so tien");
+    let amount = find("so tien");
+    let contra: number | undefined;
+    // Mẫu MISA "Chi tiết công nợ phải thu": tiêu đề 2 dòng, tiền về là cột "Có" ở dòng dưới.
+    if (amount < 0 && find("tk doi ung") >= 0) {
+      amount = (rows[i + 1] ?? []).findIndex((c) => paymentDescKey(String(c ?? "")) === "co");
+      contra = find("tk doi ung");
+    }
     const description = find("dien giai", "mo ta", "noi dung");
     const customerCode = find("ma doi tuong", "ma khach hang", "ma kh");
     const date = find("ngay hach toan", "ngay", "ngay thu");
     if (amount >= 0 && description >= 0 && customerCode >= 0 && date >= 0) {
-      return { headerIdx: i, cols: { date, customerCode, customerName: find("doi tuong", "ten khach hang", "ten kh"), description, amount, note: find("ghi chu") } };
+      return { headerIdx: i, cols: { date, customerCode, customerName: find("doi tuong", "ten khach hang", "ten kh"), description, amount, note: find("ghi chu"), contra } };
     }
   }
   return null;
@@ -98,6 +106,15 @@ export function parseDebtPaymentsExcel(buffer: Buffer): { rows: ParsedPaymentRow
 
   const header = detectHeader(rows);
   const COL = header?.cols ?? LEGACY_COLS;
+  // Không thấy tiêu đề thì chỉ nhận đúng mẫu cũ (có ngày, mô tả chữ, số tiền thuần số). Mẫu lạ mà đọc theo vị trí cố định sẽ
+  // ra số tiền sai (thấy thật: số chứng từ "NTTK01485" thành 1.485đ).
+  const looksLegacy = (r: unknown[]) =>
+    parseExcelDate(r[LEGACY_COLS.date]) !== null &&
+    typeof r[LEGACY_COLS.description] === "string" &&
+    /^[\d.,\s]+$/.test(String(r[LEGACY_COLS.amount] ?? ""));
+  if (!header && !rows.some(looksLegacy)) {
+    throw new DebtPaymentsParseError("Không nhận ra mẫu file Tiền về. Cần dòng tiêu đề có: Ngày hạch toán, Mã khách hàng, Diễn giải, Số tiền (hoặc cột Có).");
+  }
   const cell = (row: unknown[], col: number) => (col >= 0 ? row[col] : undefined);
 
   rows.forEach((row, i) => {
@@ -107,9 +124,16 @@ export function parseDebtPaymentsExcel(buffer: Buffer): { rows: ParsedPaymentRow
     const customerCodeRaw = String(row[COL.customerCode] ?? "").trim() || null;
     const description = String(row[COL.description] ?? "").trim() || null;
     if (!amount && !customerCodeRaw && !description) return; // dòng trống, bỏ qua âm thầm
+    if (!customerCodeRaw && !description && paymentDescKey(String(row[0] ?? "")).startsWith("tong")) return; // dòng tổng cộng cuối file
 
     if (!amount) {
       result.errors.push({ rowNumber, message: "Thiếu hoặc sai số tiền" });
+      return;
+    }
+
+    const contra = COL.contra === undefined ? "" : String(row[COL.contra] ?? "").trim();
+    if (contra && !contra.startsWith("11")) {
+      result.errors.push({ rowNumber, message: `TK đối ứng ${contra} không phải tiền mặt/ngân hàng` });
       return;
     }
 
