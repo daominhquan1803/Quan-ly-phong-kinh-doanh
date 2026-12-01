@@ -1,5 +1,5 @@
-import { readSheet, parseExcelDate, parseNumber } from "./excel-parser";
-import { normalizeCustomerCode, isNonPkd1Customer } from "./debt-customer-match";
+import { readSheet, listSheetNames, parseExcelDate, parseNumber } from "./excel-parser";
+import { debtCustomerCode, isNonPkd1Customer } from "./debt-customer-match";
 
 export type InvoiceKind = "NORMAL" | "REPLACEMENT" | "ADJUSTMENT" | "SUPERSEDED" | "ADJUSTED_ORIGINAL";
 
@@ -72,6 +72,8 @@ export interface InvoiceReduction {
 export interface ParseNewInvoicesResult {
   rows: ParsedNewInvoiceRow[];
   errors: { rowNumber: number; message: string }[];
+  /** Hoá đơn gốc bị điều chỉnh âm: chưa có trong công nợ thì tạo (rồi trừ theo `reductions`), có rồi thì giữ nguyên. */
+  reducedOriginals: ParsedNewInvoiceRow[];
   /** Số dòng bản cũ/bản gốc bị bỏ (SUPERSEDED + ADJUSTED_ORIGINAL). */
   skippedReplaced: number;
   removals: InvoiceRemoval[];
@@ -102,8 +104,53 @@ export interface InvoiceCorrectionRow {
  * khi tới dòng tiêu đề cột thật (khác hẳn cấu trúc file Công nợ gốc), nên phải tự dò dòng tiêu đề
  * (có ô "Số hóa đơn") thay vì giả định luôn ở dòng đầu.
  */
+/**
+ * Mẫu "Bảng kê chi tiết HĐ" (11/2026): mỗi dòng là 1 mặt hàng, sheet đầu không có mã khách. Gộp theo số hoá đơn thành đúng bố
+ * cục cột của mẫu cũ. Cột ngay sau "Trạng thái HĐ" (không tiêu đề) là số hoá đơn gốc người dùng ghi thêm, ghép vào trạng thái.
+ */
+function readDetailSheet(buffer: Buffer): { rows: unknown[][]; rowNumbers: number[]; errors: ParseNewInvoicesResult["errors"] } | null {
+  for (const name of listSheetNames(buffer)) {
+    const { rows } = readSheet(buffer, name);
+    const h = rows.findIndex((r) => r.includes(HEADERS.invoiceNumber) && r.includes("Tổng tiền TT"));
+    if (h < 0) continue;
+    const col = (label: string) => rows[h].indexOf(label);
+    const [no, code, customer, date, total, status] = [HEADERS.invoiceNumber, HEADERS.customerCode, HEADERS.customerName, HEADERS.invoiceDate, "Tổng tiền TT", "Trạng thái HĐ"].map(col);
+    if (code < 0 || status < 0) continue;
+
+    const invoices = new Map<string, { rowNumber: number; codes: Set<string>; customer: unknown; date: unknown; total: number; status: string; ref: string }>();
+    rows.slice(h + 1).forEach((r, i) => {
+      const number = String(r[no] ?? "").trim();
+      if (!number) return; // dòng tổng cộng, chữ ký
+      const inv = invoices.get(number) ?? { rowNumber: h + i + 2, codes: new Set<string>(), customer: r[customer], date: r[date], total: 0, status: "", ref: "" };
+      inv.codes.add(String(r[code] ?? "").trim());
+      inv.total += parseNumber(r[total]);
+      inv.status ||= String(r[status] ?? "").trim();
+      inv.ref ||= String(r[status + 1] ?? "").trim();
+      invoices.set(number, inv);
+    });
+
+    const out: unknown[][] = [[HEADERS.invoiceNumber, HEADERS.customerCode, HEADERS.customerName, HEADERS.invoiceDate, HEADERS.totalAmount, HEADERS.status]];
+    const rowNumbers = [h + 1];
+    const errors: ParseNewInvoicesResult["errors"] = [];
+    for (const [number, inv] of invoices) {
+      const [first] = inv.codes;
+      if (inv.codes.size !== 1 || !first) {
+        errors.push({ rowNumber: inv.rowNumber, message: `Hoá đơn ${number}: Mã khách hàng trống hoặc không thống nhất giữa các dòng` });
+        continue;
+      }
+      const statusText = inv.ref ? `${inv.status} cho hóa đơn số ${inv.ref.padStart(8, "0")}` : inv.status;
+      // Làm tròn 2 số lẻ để cộng dồn không sinh đuôi dấu phẩy động.
+      out.push([number, first, inv.customer, inv.date, Math.round(inv.total * 100) / 100, statusText]);
+      rowNumbers.push(inv.rowNumber);
+    }
+    return { rows: out, rowNumbers, errors };
+  }
+  return null;
+}
+
 export function parseDebtNewInvoicesExcel(buffer: Buffer): ParseNewInvoicesResult {
-  const { rows: allRows } = readSheet(buffer);
+  const detail = readDetailSheet(buffer);
+  const allRows = detail?.rows ?? readSheet(buffer).rows;
 
   const headerRowIdx = allRows.findIndex((r) => r.some((cell) => String(cell ?? "").trim() === HEADERS.invoiceNumber));
   if (headerRowIdx === -1) {
@@ -128,7 +175,8 @@ export function parseDebtNewInvoicesExcel(buffer: Buffer): ParseNewInvoicesResul
 
   const result: ParseNewInvoicesResult = {
     rows: [],
-    errors: [],
+    errors: [...(detail?.errors ?? [])],
+    reducedOriginals: [],
     skippedReplaced: 0,
     removals: [],
     skippedNonPkd1: 0,
@@ -144,7 +192,7 @@ export function parseDebtNewInvoicesExcel(buffer: Buffer): ParseNewInvoicesResul
   for (let i = headerRowIdx + 1; i < allRows.length; i++) {
     const row = allRows[i];
     const no = String(row[idx.invoiceNumber] ?? "").trim();
-    const cc = normalizeCustomerCode(String(row[idx.customerCode] ?? "").trim());
+    const cc = debtCustomerCode(String(row[idx.customerCode] ?? "").trim());
     const st = idx.status >= 0 ? String(row[idx.status] ?? "").trim() : "";
     if (!no || !cc || classifyInvoiceStatus(st).kind !== "ADJUSTMENT") continue;
     if (parseNumber(row[idx.totalAmount]) < 0) {
@@ -155,7 +203,7 @@ export function parseDebtNewInvoicesExcel(buffer: Buffer): ParseNewInvoicesResul
 
   for (let i = headerRowIdx + 1; i < allRows.length; i++) {
     const row = allRows[i];
-    const rowNumber = i + 1; // 1-indexed Excel row
+    const rowNumber = detail?.rowNumbers[i] ?? i + 1; // 1-indexed Excel row
     const invoiceNumber = String(row[idx.invoiceNumber] ?? "").trim();
     const customerCodeRaw = String(row[idx.customerCode] ?? "").trim();
     if (!invoiceNumber && !customerCodeRaw) continue; // dòng trống, bỏ qua âm thầm
@@ -167,13 +215,29 @@ export function parseDebtNewInvoicesExcel(buffer: Buffer): ParseNewInvoicesResul
 
     const statusRaw = idx.status >= 0 ? String(row[idx.status] ?? "").trim() : "";
     const { kind, refs } = classifyInvoiceStatus(statusRaw);
-    const customerCode = normalizeCustomerCode(customerCodeRaw);
+    const customerCode = debtCustomerCode(customerCodeRaw);
 
     if (kind === "ADJUSTED_ORIGINAL") {
       // Gốc bị điều chỉnh bằng hoá đơn âm (trả hàng): giữ lại, số tiền được trừ theo hoá đơn điều chỉnh. Không ghi số điều chỉnh
       // thì coi là bị điều chỉnh âm nếu khách đó có hoá đơn điều chỉnh âm trong file.
       const reducedOnly = refs.length > 0 ? refs.every((n) => negAdjNumbers.has(n)) : negAdjCustomers.has(customerCode);
       if (reducedOnly) {
+        const amount = parseNumber(row[idx.totalAmount]);
+        if (invoiceNumber && customerCode && amount > 0) {
+          result.reducedOriginals.push({
+            rowNumber,
+            customerCodeRaw,
+            customerCode,
+            customerName: idx.customerName >= 0 ? String(row[idx.customerName] ?? "").trim() : "",
+            invoiceNumber,
+            invoiceDate: idx.invoiceDate >= 0 ? parseExcelDate(row[idx.invoiceDate]) : null,
+            originalAmount: amount,
+            amisEmployeeCode: idx.employeeCode >= 0 ? String(row[idx.employeeCode] ?? "").trim() || null : null,
+            invoiceStatusRaw: statusRaw,
+            kind,
+            replaces: [],
+          });
+        }
         result.skippedReplaced++;
         continue;
       }

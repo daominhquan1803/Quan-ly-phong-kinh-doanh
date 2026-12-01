@@ -147,3 +147,11 @@ describe("extractInvoiceNumbersFromDescription", () => {
     expect(extractInvoiceNumbersFromDescription("VNPTTech 201 25 Thanh toan 100 gia tri PO sau giao hang")).toEqual([]);
   });
 });
+
+describe("mã theo dõi chung của công nợ", () => {
+  it("tiền của Right Source (mã LEOTECH) tính cho LEOTECH-VN", () => {
+    const row = (code: string) => ["2026-11-27", code, "Khách", "Thu tiền", 1000, "", ""];
+    const { rows } = parseDebtPaymentsExcel(makeBuffer([row("E.LEOTECH"), row("LEOTECH-VN"), row("LEOTECH-HN")]));
+    expect(rows.map((r) => r.customerCode)).toEqual(["LEOTECH-VN", "LEOTECH-VN", "LEOTECH-HN"]);
+  });
+});

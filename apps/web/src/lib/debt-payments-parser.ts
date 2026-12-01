@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 import { readSheet, parseExcelDate, parseNumber } from "./excel-parser";
-import { normalizeCustomerCode } from "./debt-customer-match";
+import { debtCustomerCode } from "./debt-customer-match";
 import { paymentDescKey } from "./debt-payment-dedupe";
 
 export interface ParsedPaymentRow {
@@ -147,7 +147,7 @@ export function parseDebtPaymentsExcel(buffer: Buffer): { rows: ParsedPaymentRow
       });
       return;
     }
-    const customerCode = customerCodeRaw ? normalizeCustomerCode(customerCodeRaw) : null;
+    const customerCode = customerCodeRaw ? debtCustomerCode(customerCodeRaw) : null;
     result.rows.push({
       rowNumber,
       paymentDate,

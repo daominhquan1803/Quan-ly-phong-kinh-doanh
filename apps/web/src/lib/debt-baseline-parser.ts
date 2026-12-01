@@ -1,5 +1,5 @@
 import { readSheet, parseExcelDate, parseNumber } from "./excel-parser";
-import { normalizeCustomerCode } from "./debt-customer-match";
+import { debtCustomerCode } from "./debt-customer-match";
 
 export interface ParsedBaselineDebtRow {
   rowNumber: number;
@@ -89,7 +89,7 @@ export function parseDebtBaselineExcel(buffer: Buffer): { rows: ParsedBaselineDe
     result.rows.push({
       rowNumber,
       customerCodeRaw,
-      customerCode: normalizeCustomerCode(customerCodeRaw),
+      customerCode: debtCustomerCode(customerCodeRaw),
       invoiceNumber: idx.invoiceNumber >= 0 ? String(row[idx.invoiceNumber] ?? "").trim() || null : null,
       invoiceDate: idx.invoiceDate >= 0 ? parseExcelDate(row[idx.invoiceDate]) : null,
       dueDate: idx.dueDate >= 0 ? parseExcelDate(row[idx.dueDate]) : null,

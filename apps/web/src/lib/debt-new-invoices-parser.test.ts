@@ -20,6 +20,40 @@ describe("classifyInvoiceStatus", () => {
   });
 });
 
+describe("parseDebtNewInvoicesExcel — mẫu bảng kê chi tiết (T11/2026)", () => {
+  const line = (no: string, code: string, total: number, status: string, ref: string | number = "") => [no, "02/11/2026", code, "Khách", total, status, ref];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Số hóa đơn", "Tổng tiền quy đổi"], ["00000001", 300]]), "Tổng");
+  XLSX.utils.book_append_sheet(
+    wb,
+    XLSX.utils.aoa_to_sheet([
+      ["Số hóa đơn", "Ngày hóa đơn", "Mã khách hàng", "Tên khách hàng", "Tổng tiền TT", "Trạng thái HĐ"],
+      line("00000001", "C.ABC", 100, "Hoá đơn mới"),
+      line("00000001", "C.ABC", 200, "Hoá đơn mới"),
+      line("00000002", "C.ABC", 1000, "Hóa đơn đã bị điều chỉnh"),
+      line("00000003", "C.ABC", -400, "Hoá đơn điều chỉnh", 2),
+      line("00000005", "C.XYZ", 500, "Hoá đơn thay thế", 4),
+      line("00000006", "", 10, "Hoá đơn mới"),
+      line("00000006", "Nguyễn A", 10, "Hoá đơn mới"),
+      ["", "", "", "", 1420],
+    ]),
+    "Chi tiết"
+  );
+  const r = parseDebtNewInvoicesExcel(Buffer.from(XLSX.write(wb, { type: "buffer", bookType: "xlsx" })));
+
+  it("gộp theo số hoá đơn, lấy số hoá đơn gốc ở cột sau trạng thái", () => {
+    expect(r.rows.map((x) => [x.invoiceNumber, x.originalAmount])).toEqual([["00000001", 300], ["00000005", 500]]);
+    expect(r.reductions).toEqual([{ customerCode: "ABC", originalNumber: "00000002", adjustmentNumber: "00000003", amount: 400 }]);
+    expect(r.removals.map((x) => [x.invoiceNumber, x.replacedBy])).toEqual([["00000004", "00000005"]]);
+  });
+
+  it("giữ hoá đơn gốc bị điều chỉnh để tạo nếu chưa có; báo lỗi hoá đơn sai mã khách", () => {
+    expect(r.reducedOriginals.map((x) => [x.invoiceNumber, x.originalAmount])).toEqual([["00000002", 1000]]);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0].message).toContain("00000006");
+  });
+});
+
 function sheet(rows: (string | number)[][]): Buffer {
   const ws = XLSX.utils.aoa_to_sheet([
     ["BẢNG KÊ HOÁ ĐƠN ĐÃ SỬ DỤNG"],

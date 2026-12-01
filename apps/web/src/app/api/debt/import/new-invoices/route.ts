@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const { rows, errors, skippedReplaced, removals, skippedNonPkd1, skippedNonPositiveAdjustment, reductions, unresolvedReductions, corrections } =
+    const { rows, errors, reducedOriginals, skippedReplaced, removals, skippedNonPkd1, skippedNonPositiveAdjustment, reductions, unresolvedReductions, corrections } =
       parseDebtNewInvoicesExcel(buffer);
 
     // Quy tắc thời hạn công nợ theo khách hàng (trang Khách hàng) — hoá đơn mới cuối tháng KHÔNG
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     let createdCount = 0;
     let updatedCount = 0;
 
-    for (const row of rows) {
+    for (const row of [...rows, ...reducedOriginals]) {
       const salesEmployeeId = (await resolveEmployee(row.amisEmployeeCode)) ?? employeeByCustomerCode.get(row.customerCode) ?? null;
       const data = {
         customerCode: row.customerCode,
@@ -66,6 +66,8 @@ export async function POST(req: NextRequest) {
       });
       const term = termByCode.get(row.customerCode);
       const dueDate = term ? computeDueDateFromTerm(row.invoiceDate, term as PaymentTerm) : null;
+      // Gốc bị điều chỉnh đã có trong công nợ: không ghi đè, kẻo mất số đã trừ.
+      if (existing && row.kind === "ADJUSTED_ORIGINAL") continue;
       if (existing) {
         // Chỉ set dueDate khi hoá đơn CHƯA có hạn thanh toán — tránh ghi đè hạn admin đã tự điền
         // hoặc đã tự tính trước đó.
@@ -124,7 +126,7 @@ export async function POST(req: NextRequest) {
 
     // Khớp lại Tiền về chưa khớp / một phần của các khách vừa có hoá đơn mới (tiền về có thể về trước khi nhập hoá đơn), và
     // các khoản vừa bị nhả khỏi hoá đơn đã xoá.
-    const touchedCustomers = Array.from(new Set(rows.map((r) => r.customerCode)));
+    const touchedCustomers = Array.from(new Set([...rows, ...reducedOriginals].map((r) => r.customerCode)));
     const pending = await prisma.debtPayment.findMany({
       where: { OR: [{ id: { in: Array.from(released) } }, { matchStatus: { in: ["UNMATCHED", "PARTIAL"] }, customerCode: { in: touchedCustomers } }] },
       select: { id: true },

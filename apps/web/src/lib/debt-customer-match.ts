@@ -18,6 +18,15 @@ export function isNonPkd1Customer(raw: string | null | undefined): boolean {
   return NON_PKD1_CUSTOMERS.includes(normalizeCustomerCode(raw));
 }
 
+/** Mã theo dõi công nợ chung: đơn đặt bởi Leotech Việt Nam, xuất hoá đơn và thanh toán bởi Right Source (mã LEOTECH) —
+ * anh Quân chốt 01/12/2026. Dùng khi ĐỌC file công nợ / tiền về. */
+const DEBT_CODE_ALIASES: Record<string, string> = { LEOTECH: "LEOTECH-VN" };
+
+export function debtCustomerCode(raw: string | null | undefined): string {
+  const code = normalizeCustomerCode(raw);
+  return DEBT_CODE_ALIASES[code] ?? code;
+}
+
 export function normalizeCustomerCode(raw: string | null | undefined): string {
   if (!raw) return "";
   return raw
