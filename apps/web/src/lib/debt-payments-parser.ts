@@ -124,7 +124,7 @@ export function parseDebtPaymentsExcel(buffer: Buffer): { rows: ParsedPaymentRow
     const customerCodeRaw = String(row[COL.customerCode] ?? "").trim() || null;
     const description = String(row[COL.description] ?? "").trim() || null;
     if (!amount && !customerCodeRaw && !description) return; // dòng trống, bỏ qua âm thầm
-    if (!customerCodeRaw && !description && paymentDescKey(String(row[0] ?? "")).startsWith("tong")) return; // dòng tổng cộng cuối file
+    if (!customerCodeRaw && !description) return; // dòng tổng cộng (chỉ có số tiền, không mã khách, không diễn giải) — không phải tiền về
 
     if (!amount) {
       result.errors.push({ rowNumber, message: "Thiếu hoặc sai số tiền" });

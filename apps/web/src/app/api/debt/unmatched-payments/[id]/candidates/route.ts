@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@hoanggia/db";
 import { requireAdmin, UnauthorizedError, ForbiddenError } from "@/lib/rbac";
 import { remainingAmount } from "@/lib/debt-status";
+import { extractInvoiceNumbersFromDescription } from "@/lib/debt-payments-parser";
 
 export const dynamic = "force-dynamic";
 
@@ -13,12 +14,19 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
     await requireAdmin();
-    const payment = await prisma.debtPayment.findUnique({ where: { id: params.id }, select: { customerCode: true } });
+    const payment = await prisma.debtPayment.findUnique({
+      where: { id: params.id },
+      select: { customerCode: true, customerName: true, rawDescription: true },
+    });
     if (!payment) return NextResponse.json({ error: "Không tìm thấy khoản tiền về" }, { status: 404 });
 
+    // Hoá đơn khách ghi trong diễn giải và hoá đơn cùng tên khách cũng được gợi ý, kể cả khi mã khách ghi khác mã hoá đơn.
+    const named = extractInvoiceNumbersFromDescription(payment.rawDescription);
     const q = req.nextUrl.searchParams.get("q")?.trim();
     const or = [
       ...(payment.customerCode ? [{ customerCode: payment.customerCode }] : []),
+      ...(named.length ? [{ invoiceNumber: { in: named } }] : []),
+      ...(payment.customerName ? [{ customerName: payment.customerName }] : []),
       ...(q
         ? [
             { customerName: { contains: q, mode: "insensitive" as const } },
@@ -44,7 +52,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         dueDate: r.dueDate,
         originalAmount: Number(r.originalAmount),
         remaining: remainingAmount(Number(r.originalAmount), Number(r.paidAmount)),
-        sameCustomer: !!payment.customerCode && r.customerCode === payment.customerCode,
+        sameCustomer:
+          (!!payment.customerCode && r.customerCode === payment.customerCode) ||
+          (!!r.invoiceNumber && named.includes(r.invoiceNumber)) ||
+          (!!payment.customerName && r.customerName === payment.customerName),
       }))
       .filter((r) => r.remaining > 0.5)
       .sort((a, b) => Number(b.sameCustomer) - Number(a.sameCustomer))

@@ -154,4 +154,18 @@ describe("mã theo dõi chung của công nợ", () => {
     const { rows } = parseDebtPaymentsExcel(makeBuffer([row("E.LEOTECH"), row("LEOTECH-VN"), row("LEOTECH-HN")]));
     expect(rows.map((r) => r.customerCode)).toEqual(["LEOTECH-VN", "LEOTECH-VN", "LEOTECH-HN"]);
   });
+
+  it("mã ghi khác mã hoá đơn của cùng khách được gộp về mã hoá đơn", () => {
+    const row = (code: string) => ["2026-11-27", code, "Khách", "Thu tiền", 1000, "", ""];
+    const { rows } = parseDebtPaymentsExcel(makeBuffer([row("HONGRUN"), row("DUY HA"), row("ZONSEN"), row("SAMSUNG VN"), row("HYX INDUSTRIAL")]));
+    expect(rows.map((r) => r.customerCode)).toEqual(["MARUKOH", "DUYHA", "ZONGSHEN", "SAMSUNGELECTRONICS", "INDUSTRIAL"]);
+  });
+
+  it("dòng tổng chỉ có số tiền (không mã khách, không diễn giải) không bị nhận là tiền về", () => {
+    const { rows, errors } = parseDebtPaymentsExcel(
+      makeBuffer([["", "", "", "", 78742800, "", ""], ["2026-11-27", "ZONSEN", "Khách", "Thu tiền", 1000, "", ""]]),
+    );
+    expect(errors).toEqual([]);
+    expect(rows.map((r) => r.amount)).toEqual([1000]);
+  });
 });

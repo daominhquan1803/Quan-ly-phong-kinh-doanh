@@ -20,7 +20,15 @@ export function isNonPkd1Customer(raw: string | null | undefined): boolean {
 
 /** Mã theo dõi công nợ chung: đơn đặt bởi Leotech Việt Nam, xuất hoá đơn và thanh toán bởi Right Source (mã LEOTECH) —
  * anh Quân chốt 01/12/2026. Dùng khi ĐỌC file công nợ / tiền về. */
-const DEBT_CODE_ALIASES: Record<string, string> = { LEOTECH: "LEOTECH-VN" };
+const DEBT_CODE_ALIASES: Record<string, string> = {
+  LEOTECH: "LEOTECH-VN",
+  // File Tiền về ghi mã khác mã trên hoá đơn AMIS của cùng 1 khách — gộp về mã hoá đơn (anh Quân chốt 02/12/2026).
+  HONGRUN: "MARUKOH", // Hongrun thanh toán thay Marukoh
+  "DUY HA": "DUYHA",
+  "HYX INDUSTRIAL": "INDUSTRIAL",
+  "SAMSUNG VN": "SAMSUNGELECTRONICS",
+  ZONSEN: "ZONGSHEN",
+};
 
 export function debtCustomerCode(raw: string | null | undefined): string {
   const code = normalizeCustomerCode(raw);
