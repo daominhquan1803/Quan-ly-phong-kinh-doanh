@@ -5,12 +5,12 @@ import {
   resolveEmployeeIdByName,
   extractNameFromAmisLabel,
   getManagedAmisEmployeeCodes,
-  normalizeVN,
   syncPoTrackingFromOrders,
   isSampleMapping,
   isSampleOrder,
 } from "@hoanggia/db";
 import { logger } from "../logger";
+import { isExcludedRevenueStatus, savePurchaseLines } from "./purchaseLines";
 
 const AMIS_BASE_URL = process.env.AMIS_BASE_URL || "https://crmconnect.misa.vn";
 
@@ -35,7 +35,7 @@ interface AmisProductMapping {
   custom_field7?: string | null;
 }
 
-interface AmisSaleOrder {
+export interface AmisSaleOrder {
   id: number;
   sale_order_no: string;
   sale_order_name?: string | null;
@@ -176,19 +176,6 @@ async function syncProductInventory(token: string, appId: string): Promise<numbe
   ]);
 
   return byCode.size;
-}
-
-/**
- * Đơn ở trạng thái "Bản nháp" (chưa chốt), "Huỷ ghi" hoặc "Từ chối ghi" (không được ghi
- * nhận doanh số) trên cột "Tình trạng ghi doanh số" của AMIS — theo yêu cầu, các đơn này
- * không được coi là đơn hàng thật nên không đưa vào hệ thống. Dữ liệu thật quan sát được
- * gồm 5 giá trị: Bản nháp, Đề nghị ghi, Đã ghi, Từ chối ghi, và rỗng (coi là hợp lệ, không
- * loại trừ khi thiếu dữ liệu).
- */
-function isExcludedRevenueStatus(revenueStatus: string | null): boolean {
-  if (!revenueStatus) return false;
-  const norm = normalizeVN(revenueStatus);
-  return norm.includes("nhap") || norm.includes("huy") || norm.includes("tu choi");
 }
 
 /**

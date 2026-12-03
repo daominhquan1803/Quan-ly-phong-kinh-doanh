@@ -357,6 +357,29 @@ model CustomerPurchaseHistory {
   @@map("customer_purchase_history")
 }
 
+// Lịch sử ĐẶT HÀNG theo từng dòng hàng, mọi đơn của công ty trên AMIS (kể cả trước 01/04/2026) — phục vụ Khách trọng điểm.
+// Không phải đơn hàng: không tính vào KPI giao hàng/doanh số. Xem worker/src/sync/purchaseLines.ts.
+model PurchaseLine {
+  id          String   @id @default(cuid())
+  amisOrderId Int
+  lineNo      Int
+  orderNo     String
+  accountCode String?
+  accountName String
+  orderDate   DateTime
+  itemCode    String?
+  itemName    String
+  unit        String?
+  quantity    Decimal  @db.Decimal(18, 3)
+  value       Decimal  @db.Decimal(18, 2)
+  syncedAt    DateTime @default(now())
+
+  @@unique([amisOrderId, lineNo])
+  @@index([accountCode, orderDate])
+  @@index([accountName, orderDate])
+  @@map("purchase_lines")
+}
+
 // Bản chụp cuối tháng của báo cáo Danh sách khách hàng — so tháng này với tháng trước.
 model CustomerReportSnapshot {
   id        String   @id @default(cuid())
