@@ -20,6 +20,40 @@ describe("classifyInvoiceStatus", () => {
   });
 });
 
+const sheetBuffer = (rows: unknown[][]): Buffer => {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), "S");
+  return XLSX.write(book, { type: "buffer", bookType: "xlsx" });
+};
+
+describe("parseDebtNewInvoicesExcel — công nợ Marukoh theo hoá đơn bán cho Hongrun", () => {
+  it("đọc bảng kê Marukoh xuất Hongrun: ghi mã MARUKOH, hạn cuối tháng thứ 2", () => {
+    const r = parseDebtNewInvoicesExcel(
+      sheetBuffer([
+        ["Ngày hóa đơn", "Số hóa đơn", "Số tiền", "Tên công ty xuất", "Tên công ty nhập"],
+        ["09/09/2026", "00000012", 55320000, "CÔNG TY TNHH MARUKOH PAPER VIỆT NAM", "HONGRUN"],
+      ])
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.rows).toMatchObject([{ customerCode: "MARUKOH", invoiceNumber: "00000012", originalAmount: 55320000 }]);
+    expect(r.rows[0].dueDate).toEqual(new Date(2026, 10, 30));
+  });
+
+  it("bảng kê Hoàng Gia: bỏ hoá đơn xuất cho Marukoh, kể cả xoá hoá đơn cũ; giữ khách khác và corrections", () => {
+    const r = parseDebtNewInvoicesExcel(
+      sheetBuffer([
+        ["Số hóa đơn", "Mã khách hàng", "Tổng tiền quy đổi", "Trạng thái hóa đơn"],
+        ["00004000", "MARUKOH.", 100, "Hoá đơn thay thế cho hóa đơn số 00000012"],
+        ["00004001", "C.OT-VN", 200, "Hoá đơn mới"],
+      ])
+    );
+    expect(r.rows.map((x) => x.customerCode)).toEqual(["OT-VN"]);
+    expect(r.removals).toEqual([]);
+    expect(r.skippedResold).toBe(1);
+    expect(r.corrections).toHaveLength(1);
+  });
+});
+
 describe("parseDebtNewInvoicesExcel — mẫu bảng kê chi tiết (T11/2026)", () => {
   const line = (no: string, code: string, total: number, status: string, ref: string | number = "") => [no, "02/11/2026", code, "Khách", total, status, ref];
   const wb = XLSX.utils.book_new();

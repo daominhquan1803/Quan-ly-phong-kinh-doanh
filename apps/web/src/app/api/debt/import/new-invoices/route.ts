@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const { rows, errors, reducedOriginals, skippedReplaced, removals, skippedNonPkd1, skippedNonPositiveAdjustment, reductions, unresolvedReductions, corrections } =
+    const { rows, errors, reducedOriginals, skippedReplaced, removals, skippedNonPkd1, skippedNonPositiveAdjustment, reductions, unresolvedReductions, corrections, skippedResold } =
       parseDebtNewInvoicesExcel(buffer);
 
     // Quy tắc thời hạn công nợ theo khách hàng (trang Khách hàng) — hoá đơn mới cuối tháng KHÔNG
@@ -50,7 +50,13 @@ export async function POST(req: NextRequest) {
     let updatedCount = 0;
 
     for (const row of [...rows, ...reducedOriginals]) {
-      const salesEmployeeId = (await resolveEmployee(row.amisEmployeeCode)) ?? employeeByCustomerCode.get(row.customerCode) ?? null;
+      // File không cho biết NVKD (vd bảng kê Marukoh) thì theo hoá đơn gần nhất của cùng khách.
+      const salesEmployeeId =
+        (await resolveEmployee(row.amisEmployeeCode)) ??
+        employeeByCustomerCode.get(row.customerCode) ??
+        (await prisma.debtInvoice.findFirst({ where: { customerCode: row.customerCode, salesEmployeeId: { not: null } }, orderBy: { invoiceDate: "desc" } }))
+          ?.salesEmployeeId ??
+        null;
       const data = {
         customerCode: row.customerCode,
         customerName: row.customerName || row.customerCodeRaw,
@@ -65,7 +71,7 @@ export async function POST(req: NextRequest) {
         where: { customerCode_invoiceNumber: { customerCode: row.customerCode, invoiceNumber: row.invoiceNumber } },
       });
       const term = termByCode.get(row.customerCode);
-      const dueDate = term ? computeDueDateFromTerm(row.invoiceDate, term as PaymentTerm) : null;
+      const dueDate = (term ? computeDueDateFromTerm(row.invoiceDate, term as PaymentTerm) : null) ?? row.dueDate ?? null;
       // Gốc bị điều chỉnh đã có trong công nợ: không ghi đè, kẻo mất số đã trừ.
       if (existing && row.kind === "ADJUSTED_ORIGINAL") continue;
       if (existing) {
@@ -161,6 +167,7 @@ export async function POST(req: NextRequest) {
       keptPaid,
       rematchedCount,
       skippedNonPkd1,
+      skippedResold,
       skippedNonPositiveAdjustment,
       reducedCount,
       reductionSkipped,

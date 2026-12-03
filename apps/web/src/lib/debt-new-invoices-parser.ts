@@ -16,6 +16,8 @@ export interface ParsedNewInvoiceRow {
   kind: InvoiceKind;
   /** Số hoá đơn cũ mà hoá đơn này thay thế / điều chỉnh (cùng khách) — các hoá đơn đó sẽ bị XOÁ khỏi công nợ. */
   replaces: string[];
+  /** Hạn nợ suy ra ngay từ file (chỉ bảng kê Marukoh bán cho Hongrun); khách có thời hạn nợ riêng thì dùng thời hạn đó. */
+  dueDate?: Date | null;
 }
 
 /** Hoá đơn cần xoá khỏi công nợ vì đã bị thay thế / điều chỉnh. replacedBy = số hoá đơn thay thế (nếu biết). */
@@ -86,6 +88,68 @@ export interface ParseNewInvoicesResult {
   unresolvedReductions: { customerCode: string; invoiceNumber: string; amount: number; refs: string[] }[];
   /** Mọi hoá đơn thay thế / điều chỉnh trong file (kể cả điều chỉnh âm/0 đồng) — ghi lại để gán nguyên nhân cho KPI Admin. */
   corrections: InvoiceCorrectionRow[];
+  /** Số hoá đơn Hoàng Gia xuất cho Marukoh bị bỏ qua: công nợ Marukoh theo hoá đơn Marukoh bán cho Hongrun. */
+  skippedResold: number;
+}
+
+/** Khách mà công nợ theo hoá đơn họ bán lại, không theo hoá đơn Hoàng Gia xuất (anh Quân chốt 03/12/2026). */
+const RESOLD_CODE = "MARUKOH";
+
+/**
+ * Bảng kê hàng tháng "Marukoh xuất bán cho Hongrun": cột Ngày hóa đơn, Số hóa đơn, Số tiền, Tên công ty xuất, Tên công ty nhập.
+ * Công nợ vẫn ghi tên MARUKOH. File không có hạn nợ: lấy cuối tháng thứ 2 sau tháng hoá đơn.
+ */
+function readResoldSheet(buffer: Buffer): ParseNewInvoicesResult | null {
+  const { rows } = readSheet(buffer);
+  const h = rows.findIndex((r) => r.includes(HEADERS.invoiceNumber) && r.includes("Tên công ty xuất"));
+  if (h < 0) return null;
+  const col = (label: string) => rows[h].indexOf(label);
+  const [no, date, total, seller] = [HEADERS.invoiceNumber, HEADERS.invoiceDate, "Số tiền", "Tên công ty xuất"].map(col);
+  if (date < 0 || total < 0) throw new DebtNewInvoicesParseError(`Bảng kê Marukoh thiếu cột "${HEADERS.invoiceDate}" hoặc "Số tiền".`);
+  const result = emptyResult();
+  rows.slice(h + 1).forEach((r, i) => {
+    const number = String(r[no] ?? "").trim();
+    if (!number) return;
+    const rowNumber = h + i + 2;
+    const sellerName = String(r[seller] ?? "").trim();
+    const invoiceDate = parseExcelDate(r[date]);
+    const originalAmount = parseNumber(r[total]);
+    if (!/marukoh/i.test(sellerName) || !invoiceDate || !(originalAmount > 0)) {
+      result.errors.push({ rowNumber, message: `Hoá đơn ${number}: cần công ty xuất là Marukoh, có ngày và số tiền dương` });
+      return;
+    }
+    result.rows.push({
+      rowNumber,
+      customerCodeRaw: RESOLD_CODE,
+      customerCode: RESOLD_CODE,
+      customerName: sellerName,
+      invoiceNumber: number.padStart(8, "0"),
+      invoiceDate,
+      originalAmount,
+      amisEmployeeCode: null,
+      invoiceStatusRaw: "",
+      kind: "NORMAL",
+      replaces: [],
+      dueDate: new Date(invoiceDate.getFullYear(), invoiceDate.getMonth() + 3, 0),
+    });
+  });
+  return result;
+}
+
+function emptyResult(): ParseNewInvoicesResult {
+  return {
+    rows: [],
+    errors: [],
+    reducedOriginals: [],
+    skippedReplaced: 0,
+    removals: [],
+    skippedNonPkd1: 0,
+    skippedNonPositiveAdjustment: 0,
+    reductions: [],
+    unresolvedReductions: [],
+    corrections: [],
+    skippedResold: 0,
+  };
 }
 
 export interface InvoiceCorrectionRow {
@@ -149,6 +213,8 @@ function readDetailSheet(buffer: Buffer): { rows: unknown[][]; rowNumbers: numbe
 }
 
 export function parseDebtNewInvoicesExcel(buffer: Buffer): ParseNewInvoicesResult {
+  const resold = readResoldSheet(buffer);
+  if (resold) return resold;
   const detail = readDetailSheet(buffer);
   const allRows = detail?.rows ?? readSheet(buffer).rows;
 
@@ -173,18 +239,8 @@ export function parseDebtNewInvoicesExcel(buffer: Buffer): ParseNewInvoicesResul
     );
   }
 
-  const result: ParseNewInvoicesResult = {
-    rows: [],
-    errors: [...(detail?.errors ?? [])],
-    reducedOriginals: [],
-    skippedReplaced: 0,
-    removals: [],
-    skippedNonPkd1: 0,
-    skippedNonPositiveAdjustment: 0,
-    reductions: [],
-    unresolvedReductions: [],
-    corrections: [],
-  };
+  const result = emptyResult();
+  result.errors.push(...(detail?.errors ?? []));
 
   // Điều chỉnh ÂM (trả hàng): hoá đơn gốc "đã bị điều chỉnh" của nó phải được GIỮ và trừ tiền, không xoá (anh Quân chốt 07/11/2026).
   const negAdjNumbers = new Set<string>();
@@ -318,6 +374,16 @@ export function parseDebtNewInvoicesExcel(buffer: Buffer): ParseNewInvoicesResul
       replaces,
     });
   }
+
+  // Hoá đơn Hoàng Gia xuất cho Marukoh không vào công nợ, và không được xoá/trừ vào hoá đơn Marukoh bán cho Hongrun trùng số.
+  // `corrections` giữ nguyên: vẫn là hoá đơn thay thế/điều chỉnh của Hoàng Gia (KPI Admin).
+  const keep = (x: { customerCode: string }) => x.customerCode !== RESOLD_CODE;
+  result.skippedResold = result.rows.filter((r) => !keep(r)).length;
+  result.rows = result.rows.filter(keep);
+  result.reducedOriginals = result.reducedOriginals.filter(keep);
+  result.removals = result.removals.filter(keep);
+  result.reductions = result.reductions.filter(keep);
+  result.unresolvedReductions = result.unresolvedReductions.filter(keep);
 
   return result;
 }

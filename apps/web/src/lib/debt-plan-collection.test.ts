@@ -128,6 +128,36 @@ describe("buildWeekPlan — chỉ tính giá trị còn lại chưa thu tại đ
   });
 });
 
+describe("buildWeekPlan — hẹn tháng trước chưa kịp chỉnh, từ 12/2026 tự vào kế hoạch tuần 1", () => {
+  const dec = [
+    { weekIndex: 1, start: d("2026-12-01"), end: d("2026-12-06") },
+    { weekIndex: 2, start: d("2026-12-07"), end: d("2026-12-13") },
+    { weekIndex: 3, start: d("2026-12-14"), end: d("2026-12-20") },
+  ];
+
+  it("tiền về tuần 2: kế hoạch ở tuần 1, trượt sang tuần 2 và thực hiện tại đó", () => {
+    const r = buildWeekPlan(dec, [inv({ expected: "2026-11-25", pays: [[100, "2026-12-08"]] })], END);
+    expect(r[0]).toMatchObject({ plannedOriginal: 100, planned: 100, collected: 0 });
+    expect(r[1]).toMatchObject({ carried: 100, collected: 100, outsidePlan: 0 });
+    expect(r[2].carried).toBe(0);
+  });
+
+  it("chưa thu: vẫn vào kế hoạch tuần 1, chỉ phần còn lại", () => {
+    const r = buildWeekPlan(dec, [{ ...inv({ expected: "2026-11-25" }), paidAmount: 40 }], END);
+    expect(r[0]).toMatchObject({ plannedOriginal: 60, planned: 60 });
+  });
+
+  it("chưa thu, hẹn cũ hơn tháng liền trước -> không tự kéo vào", () => {
+    const r = buildWeekPlan(dec, [inv({ expected: "2026-10-25" })], END);
+    expect(r.every((w) => w.planned === 0)).toBe(true);
+  });
+
+  it("tháng chưa bắt đầu -> không kéo khoản chưa trượt", () => {
+    const r = buildWeekPlan(dec, [inv({ expected: "2026-11-25" })], d("2026-11-20"));
+    expect(r.every((w) => w.planned === 0)).toBe(true);
+  });
+});
+
 describe("buildWeekPlan — hoá đơn chưa hẹn trong tháng", () => {
   it("hẹn tháng trước mà trượt, về tháng này -> vào kế hoạch đúng tuần tiền về", () => {
     const r = buildWeekPlan(weeks, [inv({ expected: "2026-10-31", due: "2026-11-14", pays: [[100, "2026-11-04"]] })], END);

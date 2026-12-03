@@ -17,6 +17,11 @@
 //    ngoài kế hoạch;
 //  - hẹn sang tháng sau                            -> ngoài kế hoạch.
 // Chỉ tính tiền về có ngày nằm trong tháng đang xem.
+//
+// Từ kế hoạch 12/2026 (anh Quân chốt 03/12/2026): hoá đơn hẹn tháng trước còn nợ đầu tháng, NVKD chưa chỉnh ngày, tự vào kế
+// hoạch TUẦN 1 (thay luật "đúng tuần tiền về" ở trên), chưa thu thì cuốn chiếu tiếp. Các tháng trước giữ nguyên số cũ.
+const AUTO_SLIP_FROM = new Date(2026, 11, 1);
+
 export interface WeekBucket {
   weekIndex: number;
   start: Date;
@@ -94,6 +99,12 @@ export function buildWeekPlan(weeks: WeekBucket[], invoices: InvoiceForPlan[], a
       .filter((a) => a.pay >= 0);
     const exp = inv.expectedPaymentDate ? new Date(inv.expectedPaymentDate) : null;
     let planIdx = exp ? idxOf(exp) : -1;
+
+    // Hẹn tháng trước, NVKD chưa kịp chỉnh: vào kế hoạch tuần 1 (chưa thu thì chỉ kéo từ tháng liền trước).
+    if (exp && exp < first && first >= AUTO_SLIP_FROM && first <= asOf) {
+      const prevMonth = new Date(first.getFullYear(), first.getMonth() - 1, 1);
+      if (paid.length > 0 || exp >= prevMonth) planIdx = 0;
+    }
 
     if (planIdx < 0 && paid.length > 0) {
       // Chưa hẹn trong tháng nhưng đã thu trong tháng.
