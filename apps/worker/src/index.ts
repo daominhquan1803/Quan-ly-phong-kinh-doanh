@@ -158,7 +158,7 @@ async function main() {
     );
   }
 
-  // 02:30 mỗi ngày: nạp lịch sử mua từ AMIS NẾU chưa từng nạp thành công (chạy 1 lần ngoài giờ làm việc, các ngày sau tự bỏ qua).
+  // 02:30 mỗi ngày: nạp toàn bộ lịch sử mua từ AMIS NẾU chưa từng nạp hoặc lần gần nhất lỗi; Chủ nhật luôn nạp lại (ngoài giờ làm việc).
   cron.schedule(
     "30 2 * * *",
     () => {

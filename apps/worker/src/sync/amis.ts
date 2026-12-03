@@ -370,30 +370,40 @@ async function savePurchases(map: Map<string, { code: string | null; at: Date }>
   }
 }
 
-/** Nạp toàn bộ lịch sử đơn trên AMIS (chỉ đọc) vào customer_purchase_history. Chạy 1 lần; sau đó đồng bộ hằng ngày tự cập nhật. */
+/**
+ * Nạp toàn bộ lịch sử đơn trên AMIS (chỉ đọc): lần mua gần nhất của khách + từng dòng hàng (purchase_lines).
+ * Chạy lại được; cuối lượt dọn các dòng của đơn không còn trên AMIS.
+ */
 export async function runPurchaseHistoryBackfill(triggeredBy: string): Promise<SyncOutcome> {
-  const log = await prisma.syncLog.create({ data: { jobType: "AMIS_PURCHASE_HISTORY", status: "RUNNING", triggeredBy } });
+  const startedAt = new Date();
+  const log = await prisma.syncLog.create({ data: { jobType: "AMIS_PURCHASE_LINES", status: "RUNNING", triggeredBy } });
   try {
     const appId = process.env.AMIS_APP_ID;
     const clientSecret = process.env.AMIS_CLIENT_SECRET;
     if (!appId || !clientSecret) throw new Error("Thiếu AMIS_APP_ID/AMIS_CLIENT_SECRET trong biến môi trường của worker");
     const token = await getAmisToken(appId, clientSecret);
     const pageSize = 100;
+    const maxPages = 2000;
     const all = new Map<string, { code: string | null; at: Date }>();
     let scanned = 0;
-    for (let page = 0; page < 1000; page++) {
+    let lines = 0;
+    let page = 0;
+    for (; page < maxPages; page++) {
       const orders = await fetchSaleOrdersPage(token, appId, page, pageSize);
-      if (orders.length === 0) break;
       scanned += orders.length;
       collectPurchases(orders, all);
+      lines += await savePurchaseLines(orders);
       if (orders.length < pageSize) break;
       await new Promise((r) => setTimeout(r, 300)); // nhẹ tay với AMIS
     }
+    if (scanned === 0) throw new Error("AMIS không trả về đơn nào");
+    if (page >= maxPages) throw new Error(`Vượt ${maxPages} trang đơn AMIS, lịch sử chưa đủ`);
+    await prisma.purchaseLine.deleteMany({ where: { syncedAt: { lt: startedAt } } });
     await savePurchases(all);
-    const message = `Lịch sử mua: rà ${scanned} đơn trên AMIS, ghi nhận ${all.size} khách.`;
-    await prisma.syncLog.update({ where: { id: log.id }, data: { status: "SUCCESS", finishedAt: new Date(), recordsSynced: all.size, message } });
+    const message = `Lịch sử mua: rà ${scanned} đơn trên AMIS, ghi nhận ${all.size} khách, ${lines} dòng hàng.`;
+    await prisma.syncLog.update({ where: { id: log.id }, data: { status: "SUCCESS", finishedAt: new Date(), recordsSynced: lines, message } });
     logger.info(message);
-    return { status: "SUCCESS", recordsSynced: all.size, message };
+    return { status: "SUCCESS", recordsSynced: lines, message };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Lỗi không xác định";
     logger.error("Nạp lịch sử mua từ AMIS thất bại:", message);
@@ -402,10 +412,15 @@ export async function runPurchaseHistoryBackfill(triggeredBy: string): Promise<S
   }
 }
 
-/** Chạy nạp lịch sử nếu chưa từng thành công (lịch 02:30 hằng ngày gọi hàm này — ngoài giờ làm việc). */
-export async function runPurchaseHistoryBackfillIfNeeded(): Promise<void> {
-  const done = await prisma.syncLog.findFirst({ where: { jobType: "AMIS_PURCHASE_HISTORY", status: "SUCCESS" }, select: { id: true } });
-  if (!done) await runPurchaseHistoryBackfill("CRON");
+/** Lịch 02:30 hằng ngày: chạy khi chưa từng nạp, khi lần gần nhất lỗi, và mỗi Chủ nhật (bắt đơn bị xoá hẳn trên AMIS). */
+export async function runPurchaseHistoryBackfillIfNeeded(now: Date = new Date()): Promise<void> {
+  const last = await prisma.syncLog.findFirst({
+    where: { jobType: "AMIS_PURCHASE_LINES" },
+    orderBy: { startedAt: "desc" },
+    select: { status: true },
+  });
+  const sundayVN = new Date(now.getTime() + 7 * 3600_000).getUTCDay() === 0;
+  if (last?.status !== "SUCCESS" || sundayVN) await runPurchaseHistoryBackfill("CRON");
 }
 
 /**
@@ -451,6 +466,7 @@ export async function runAmisOrderSync(triggeredBy: string, opts: { light?: bool
     let scanned = 0;
     let newestModified: Date | null = null;
     const purchases = new Map<string, { code: string | null; at: Date }>();
+    const changed: AmisSaleOrder[] = [];
 
     while (page < 200) {
       // giới hạn an toàn 200 trang (~20.000 đơn) đề phòng lỗi logic cursor gây lặp vô hạn
@@ -467,6 +483,7 @@ export async function runAmisOrderSync(triggeredBy: string, opts: { light?: bool
         if (!newestModified || modifiedDate > newestModified) newestModified = modifiedDate;
         scanned++;
         collectPurchases([o], purchases);
+        changed.push(o);
         const synced = await upsertOrderFromAmis(o, managedCodes);
         if (synced) processed++;
       }
@@ -476,6 +493,12 @@ export async function runAmisOrderSync(triggeredBy: string, opts: { light?: bool
 
     // Lịch sử mua (khách mới/cũ của Kế hoạch tuần): lỗi ở đây không làm hỏng đồng bộ đơn.
     await savePurchases(purchases).catch((e) => logger.error("Cập nhật lịch sử mua lỗi:", e));
+    // Lỗi ghi dòng mua không làm hỏng đồng bộ đơn; ghi SyncLog FAILED để lượt 02:30 nạp lại toàn bộ (con trỏ đã đi qua các đơn này).
+    await savePurchaseLines(changed).catch(async (e) => {
+      const message = e instanceof Error ? e.message : "Lỗi không xác định";
+      logger.error("Cập nhật dòng mua lỗi:", message);
+      await prisma.syncLog.create({ data: { jobType: "AMIS_PURCHASE_LINES", status: "FAILED", triggeredBy, finishedAt: new Date(), message } });
+    });
 
     logger.info(`Đồng bộ đơn hàng AMIS thành công: ${processed}/${scanned} đơn thuộc phạm vi quản lý`);
 
