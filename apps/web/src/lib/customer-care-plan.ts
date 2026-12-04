@@ -3,6 +3,7 @@ import { normalizeVN } from "./text-normalize";
 import { COUNTED_ANY_STOP_WHERE } from "./business-trip-report";
 import { workingDeadline } from "./admin-kpi";
 import { loadAliases, VISIBLE_CUSTOMER } from "./customer-merge";
+import { loadKeyWindows } from "./key-account-query";
 
 /**
  * Lịch chăm sóc khách theo hạng (anh Quân chốt 20/10/2026).
@@ -87,15 +88,28 @@ export function workingDays(from: number, to: number): number[] {
   return out;
 }
 
+export interface KeyWindow { from: number; to: number | null; cycle: number }
+export interface Coverable { touches: number[]; cycle: number; baseCycle?: number | null; contactTouches?: number[]; keyWindows?: KeyWindow[] }
+
+/** Số ngày quá hạn tại 1 ngày; null = ngày đó khách không thuộc lịch. Khi là khách trọng điểm: chu kỳ riêng, chỉ tính liên hệ/gặp. */
+export function overdueOn(c: Coverable, dayStart: number, start = trackingStart()): number | null {
+  const w = c.keyWindows?.find((x) => dayStart >= x.from && (x.to == null || dayStart < x.to));
+  if (w) return overdueDaysAt(c.contactTouches ?? [], w.cycle, dayStart, Math.max(start, w.from));
+  const cycle = c.keyWindows ? c.baseCycle ?? null : c.cycle;
+  return cycle == null ? null : overdueDaysAt(c.touches, cycle, dayStart, start);
+}
+
 /** % trung bình theo ngày làm việc của số khách CHƯA quá hạn (null nếu không có khách / không có ngày). */
-export function coveragePct(customers: { touches: number[]; cycle: number }[], days: number[], start = trackingStart()): number | null {
-  if (customers.length === 0 || days.length === 0) return null;
+export function coveragePct(customers: Coverable[], days: number[], start = trackingStart()): number | null {
   let sum = 0;
+  let n = 0;
   for (const d of days) {
-    const ok = customers.filter((c) => overdueDaysAt(c.touches, c.cycle, d, start) <= 0).length;
-    sum += ok / customers.length;
+    const states = customers.map((c) => overdueOn(c, d, start)).filter((x): x is number => x != null);
+    if (!states.length) continue;
+    sum += states.filter((x) => x <= 0).length / states.length;
+    n++;
   }
-  return Math.round((sum / days.length) * 1000) / 10;
+  return n ? Math.round((sum / n) * 1000) / 10 : null;
 }
 
 /** Điểm CSKH (0–1): 50% chạm đúng hạn + 30% phủ khách A + 20% trung bình (phản ứng cảnh báo, xử lý vấn đề). Không có dữ liệu = đủ. */
@@ -125,6 +139,10 @@ export interface PlanCustomer {
   employeeId: string;
   tier: Tier;
   cycle: number;
+  isKey: boolean;
+  baseCycle: number | null; // chu kỳ theo hạng (ngoài thời gian trong nhóm trọng điểm)
+  contactTouches: number[]; // chỉ liên hệ / gặp, không tính đơn hàng
+  keyWindows?: KeyWindow[];
   value12: number;
   lastOrderAt: number | null;
   touches: number[]; // tăng dần, chạm thật
@@ -161,6 +179,7 @@ export async function loadCarePlan(options: { onlyEmployeeId?: string } = {}, no
   const byCode = new Map(customers.map((c) => [normalizeCustomerCode(c.customerCode), c.id]));
   const byName = new Map(customers.map((c) => [c.customerName.trim().toLowerCase(), c.id]));
   const byNorm = new Map(customers.map((c) => [normalizeVN(c.customerName), c.id]));
+  const windows = await loadKeyWindows(customers.map((c) => c.id), now);
   // Đơn / lần gặp mang mã hoặc tên của hồ sơ đã gộp tính vào hồ sơ chính.
   for (const a of await loadAliases(customers.map((c) => c.id))) {
     byCode.set(a.code, a.primaryId);
@@ -187,6 +206,8 @@ export async function loadCarePlan(options: { onlyEmployeeId?: string } = {}, no
   const stats = new Map<string, TierInput>();
   const touchesByCustomer = new Map<string, number[]>();
   const kinds = new Map<string, { at: number; kind: "CARE" | "VISIT" | "ORDER" }>();
+  const contact = new Map<string, number[]>();
+  const addContact = (id: string, at: number) => (contact.get(id) ?? contact.set(id, []).get(id)!).push(at);
   const addTouch = (id: string, at: number, kind: "CARE" | "VISIT" | "ORDER") => {
     if (!touchesByCustomer.has(id)) touchesByCustomer.set(id, []);
     touchesByCustomer.get(id)!.push(at);
@@ -206,34 +227,42 @@ export async function loadCarePlan(options: { onlyEmployeeId?: string } = {}, no
       stats.set(id, s);
     }
   }
-  for (const l of logs) addTouch(l.customerId, l.createdAt.getTime(), "CARE");
+  for (const l of logs) {
+    addTouch(l.customerId, l.createdAt.getTime(), "CARE");
+    addContact(l.customerId, l.createdAt.getTime());
+  }
   for (const s of stops) {
     const id = byNorm.get(normalizeVN(s.companyName));
-    if (id) addTouch(id, s.trip.visitDate.getTime(), "VISIT");
+    if (!id) continue;
+    addTouch(id, s.trip.visitDate.getTime(), "VISIT");
+    addContact(id, s.trip.visitDate.getTime());
   }
-  for (const arr of touchesByCustomer.values()) arr.sort((a, b) => a - b);
+  for (const arr of [...touchesByCustomer.values(), ...contact.values()]) arr.sort((a, b) => a - b);
 
   const plan: PlanCustomer[] = [];
   for (const e of employees) {
-    const mine = customers.filter((c) => c.salesEmployeeId === e.id && c.buyingPattern === "REGULAR");
-    const tiers = classifyTiers(mine.map((c) => stats.get(c.id) ?? { id: c.id, value: 0, orders: 0, lastOrder: null }), monthStart);
+    const mine = customers.filter((c) => c.salesEmployeeId === e.id && (c.buyingPattern === "REGULAR" || windows.has(c.id)));
+    const tiers = classifyTiers(mine.filter((c) => c.buyingPattern === "REGULAR").map((c) => stats.get(c.id) ?? { id: c.id, value: 0, orders: 0, lastOrder: null }), monthStart);
     for (const c of mine) {
       const tier = tiers.get(c.id);
-      if (!tier) continue;
-      const touches = touchesByCustomer.get(c.id) ?? [];
+      const keyWindows = windows.get(c.id);
+      const active = keyWindows?.find((w) => today >= w.from && (w.to == null || today < w.to));
+      if (!tier && !active) continue;
+      const baseCycle = tier ? TIER_CYCLE[tier] : null;
+      const cov = { touches: touchesByCustomer.get(c.id) ?? [], contactTouches: contact.get(c.id) ?? [], cycle: active?.cycle ?? baseCycle!, baseCycle, keyWindows };
       const st = stats.get(c.id);
       plan.push({
         id: c.id,
         customerCode: c.customerCode,
         customerName: c.customerName,
         employeeId: e.id,
-        tier,
-        cycle: TIER_CYCLE[tier],
+        ...cov,
+        tier: tier ?? "C",
+        isKey: !!active,
         value12: st?.value ?? 0,
         lastOrderAt: st?.lastOrder ?? null,
-        touches,
         lastTouch: kinds.get(c.id) ?? null,
-        overdueDays: overdueDaysAt(touches, TIER_CYCLE[tier], today),
+        overdueDays: overdueOn(cov, today) ?? 0,
       });
     }
   }

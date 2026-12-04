@@ -11,8 +11,7 @@ import {
   overdueDaysAt,
   pickWeekly,
   vnDayOf,
-  workingDays,
-} from "./customer-care-plan";
+  workingDays, overdueOn } from "./customer-care-plan";
 import { buildDailyMessage, dueToday } from "./customer-care-alerts";
 import { computeKpiScores } from "./kpi-metrics";
 
@@ -94,7 +93,7 @@ describe("điểm CSKH", () => {
 
 describe("tin nhắc 8h & kiểm tra chéo", () => {
   const row = (id: string, tier: "A" | "B" | "C" | "NGU", overdueDays: number, value12 = 0) => ({
-    id, customerCode: id, customerName: id, employeeId: "u1", tier, cycle: 7, value12, lastOrderAt: null, touches: [], lastTouch: null, overdueDays,
+    id, customerCode: id, customerName: id, employeeId: "u1", tier, cycle: 7, value12, lastOrderAt: null, touches: [], lastTouch: null, isKey: false, baseCycle: 7, contactTouches: [], overdueDays,
   });
   it("danh sách cần chạm: quá hạn + hạn hôm nay, A trước, trễ lâu trước", () => {
     const list = dueToday([row("C1", "C", 5), row("A1", "A", 0), row("A2", "A", 3), row("B1", "B", -2)]);
@@ -114,3 +113,17 @@ describe("tin nhắc 8h & kiểm tra chéo", () => {
   });
 });
 
+describe("chu kỳ khách trọng điểm", () => {
+  const c = { touches: [d("2026-12-09")], contactTouches: [], cycle: 7, baseCycle: 30, keyWindows: [{ from: d("2026-12-01"), to: null, cycle: 7 }] };
+  it("trước ngày vào nhóm: chu kỳ theo hạng", () => {
+    expect(overdueOn(c, d("2026-11-10"), START)).toBeLessThan(0);
+  });
+  it("hạn đầu = ngày vào + chu kỳ, không tính ngược; đơn hàng không tính là liên hệ", () => {
+    expect(overdueOn(c, d("2026-12-08"), START)).toBe(0);
+    expect(overdueOn(c, d("2026-12-11"), START)).toBe(3);
+  });
+  it("khách chưa có hạng: trước khi vào nhóm không xét", () => {
+    expect(overdueOn({ ...c, baseCycle: null }, d("2026-11-10"), START)).toBeNull();
+    expect(coveragePct([{ ...c, baseCycle: null }], [d("2026-11-10")], START)).toBeNull();
+  });
+});

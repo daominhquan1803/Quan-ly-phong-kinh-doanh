@@ -43,6 +43,7 @@ export async function GET(req: NextRequest) {
         employeeId: c.employeeId,
         tier: c.tier,
         cycle: c.cycle,
+        isKey: c.isKey,
         value12: c.value12,
         lastOrderAt: c.lastOrderAt ? new Date(c.lastOrderAt).toISOString() : null,
         lastTouch: c.lastTouch ? { at: new Date(c.lastTouch.at).toISOString(), kind: c.lastTouch.kind } : null,

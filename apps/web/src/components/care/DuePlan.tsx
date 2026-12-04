@@ -12,6 +12,7 @@ export interface PlanRow {
   employeeId: string;
   tier: "A" | "B" | "C" | "NGU";
   cycle: number;
+  isKey: boolean;
   value12: number;
   lastOrderAt: string | null;
   lastTouch: { at: string; kind: "CARE" | "VISIT" | "ORDER" } | null;
@@ -83,7 +84,7 @@ export function DuePlan({ onSelect }: { onSelect: (customerId: string) => void }
         )}
       </div>
       <p className="mb-2 text-[11px] text-muted-foreground">
-        Chu kỳ: A 7 ngày · B 14 · C 30 · Ngủ 60. Đi gặp (app công tác) và đơn mới tự tính là đã chạm.
+        Chu kỳ: A 7 ngày · B 14 · C 30 · Ngủ 60. Đi gặp (app công tác) và đơn mới tự tính là đã chạm. Khách trọng điểm: chu kỳ riêng, đơn mới không tính.
         {upcoming > 0 && ` ${upcoming} khách đến hạn trong 2 ngày tới.`}
       </p>
       {rows.length === 0 ? (
@@ -97,6 +98,7 @@ export function DuePlan({ onSelect }: { onSelect: (customerId: string) => void }
                 <span className="shrink-0 font-mono text-sm font-semibold text-ink" title={c.customerName}>
                   {c.customerCode}
                 </span>
+                {c.isKey && <span className="shrink-0 rounded border border-amber-500/50 px-1.5 text-[11px] text-amber-400">Trọng điểm</span>}
                 <span className="min-w-0 truncate text-xs text-muted-foreground">{c.customerName}</span>
               </span>
               <span className="shrink-0 text-right text-[11px]">

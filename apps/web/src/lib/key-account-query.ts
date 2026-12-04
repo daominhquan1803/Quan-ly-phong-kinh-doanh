@@ -41,6 +41,19 @@ export async function loadPurchases(customerIds: string[]): Promise<Map<string, 
   return out;
 }
 
+/** Các khoảng thời gian mỗi khách nằm trong nhóm trọng điểm, kèm chu kỳ liên hệ. */
+export async function loadKeyWindows(customerIds: string[], now: Date) {
+  const rows = await prisma.keyAccount.findMany({ where: { customerId: { in: customerIds } }, orderBy: { addedAt: "asc" } });
+  const selling = sellingIds(await loadPurchases([...new Set(rows.map((r) => r.customerId))]), now);
+  const day = (t: number) => Math.floor((t + 7 * 3600_000) / DAY) * DAY - 7 * 3600_000;
+  const out = new Map<string, { from: number; to: number | null; cycle: number }[]>();
+  for (const r of rows) {
+    const w = { from: day(r.addedAt.getTime()), to: r.removedAt ? day(r.removedAt.getTime()) : null, cycle: r.contactCycleDays ?? defaultContactCycle(selling.has(r.customerId)) };
+    (out.get(r.customerId) ?? out.set(r.customerId, []).get(r.customerId)!).push(w);
+  }
+  return out;
+}
+
 /** Tên/mã trên AMIS chưa khớp khách nào mà giống tên khách này — để quản trị gán tay. */
 export async function unmatchedAccounts(customerName: string) {
   const { match, accounts } = await matcherAndAccounts();
