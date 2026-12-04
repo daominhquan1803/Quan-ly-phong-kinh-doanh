@@ -24,6 +24,7 @@ import {
   AlertTriangle,
   ClipboardCheck,
   HeartHandshake,
+  Star,
 } from "lucide-react";
 import { SidebarBanner } from "./SidebarBanner";
 import "@/components/ux/lucian.css";
@@ -34,6 +35,7 @@ export const NAV_ITEMS = [
   { href: "/", label: "Tổng quan", icon: LayoutDashboard, adminOnly: false, group: null as string | null },
   { href: "/week-plan", label: "Kế hoạch làm việc tuần", icon: ClipboardList, adminOnly: false, group: "Làm việc hằng ngày" },
   { href: "/cham-soc", label: "Chăm sóc khách", icon: HeartHandshake, adminOnly: false, group: "Làm việc hằng ngày" },
+  { href: "/khach-trong-diem", label: "Khách trọng điểm", icon: Star, adminOnly: false, group: "Làm việc hằng ngày" },
   { href: "/business-trips", label: "Đăng ký đi công tác", icon: Briefcase, adminOnly: false, group: "Làm việc hằng ngày" },
   { href: "/customers", label: "Khách hàng", icon: Contact, adminOnly: false, group: "Khách hàng & bán hàng" },
   { href: "/quotes", label: "Báo giá", icon: Receipt, adminOnly: false, group: "Khách hàng & bán hàng" },
