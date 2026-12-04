@@ -11,7 +11,7 @@ export const GOAL_TYPES = ["REVENUE", "FIRST_PO", "NEW_ITEM", "SHARE"] as const;
 export type GoalType = (typeof GOAL_TYPES)[number];
 export const GOAL_TYPE_LABEL: Record<GoalType, string> = { REVENUE: "Giá trị đặt (gồm VAT)", FIRST_PO: "Có PO đầu tiên", NEW_ITEM: "Mặt hàng mới", SHARE: "Tỉ trọng mua (%)" };
 export const GOAL_STATUS_LABEL = { PROPOSED: "Chờ duyệt", APPROVED: "Đã duyệt", REJECTED: "Không duyệt" } as const;
-export const NOTE_TYPE_LABEL = { NEED_BOSS: "Cần sếp tham gia", DIRECTIVE: "Chỉ đạo" } as const;
+export const NOTE_TYPE_LABEL = { NEED_BOSS: "Cần sếp tham gia", DIRECTIVE: "Chỉ đạo", ATTENTION: "Lưu ý quan trọng" } as const;
 export const MEET_CYCLE_DEFAULT = 30;
 export const ISSUE_DUE_DAYS = 7;
 
@@ -86,5 +86,32 @@ export const issuePatchSchema = z
     if (v.close && !v.resolution) ctx.addIssue({ code: "custom", path: ["resolution"], message: "Đóng vấn đề phải ghi cách xử lý" });
     if (!v.close && !v.update) ctx.addIssue({ code: "custom", path: ["update"], message: "Nhập diễn biến" });
   });
-export const noteSchema = z.object({ type: z.enum(["NEED_BOSS", "DIRECTIVE"]), content: text("Nhập nội dung") });
+export const noteSchema = z.object({ type: z.enum(["NEED_BOSS", "DIRECTIVE", "ATTENTION"]), content: text("Nhập nội dung") });
 export const aliasSchema = z.object({ accountName: text("Thiếu tên", 300), accountCode: opt(50) });
+
+export type Light = "RED" | "YELLOW" | "GREEN";
+export const SOON_DAYS = 2;
+const DAY = 86_400_000;
+const VN = 7 * 3600_000;
+const vnDayStart = (t: number) => Math.floor((t + VN) / DAY) * DAY - VN;
+
+/** Số ngày quá hạn liên hệ/gặp (âm = còn lại). Chu kỳ tính từ ngày đưa vào nhóm nếu chưa liên hệ sau đó. */
+export function cycleOverdue(addedAt: Date, last: Date | null, cycle: number, now: Date) {
+  const from = Math.max(addedAt.getTime(), last?.getTime() ?? 0);
+  return Math.round((vnDayStart(now.getTime()) - vnDayStart(from)) / DAY) - cycle;
+}
+
+export function keyAlerts(i: { contactOverdue: number; meetOverdue: number; openActions: number; overdueActions: number; openIssues: number; overdueIssues: number; overdueDebt: number }) {
+  const red: string[] = [];
+  const yellow: string[] = [];
+  if (i.contactOverdue > 0) red.push(`Quá hạn liên hệ ${i.contactOverdue} ngày`);
+  else if (i.contactOverdue >= -SOON_DAYS) yellow.push(i.contactOverdue === 0 ? "Đến hạn liên hệ hôm nay" : `Còn ${-i.contactOverdue} ngày đến hạn liên hệ`);
+  if (i.meetOverdue > 0) red.push(`Quá hạn gặp ${i.meetOverdue} ngày`);
+  if (i.overdueActions > 0) red.push(`${i.overdueActions} việc quá hạn`);
+  if (i.overdueIssues > 0) red.push(`${i.overdueIssues} vấn đề quá hạn`);
+  if (i.overdueDebt > 0) red.push(`Nợ quá hạn ${Math.round(i.overdueDebt).toLocaleString("vi-VN")} ₫`);
+  if (i.openActions === 0) yellow.push("Không có việc đang mở");
+  if (i.openIssues > i.overdueIssues) yellow.push(`${i.openIssues - i.overdueIssues} vấn đề đang mở`);
+  const light: Light = red.length ? "RED" : yellow.length ? "YELLOW" : "GREEN";
+  return { light, red, yellow };
+}

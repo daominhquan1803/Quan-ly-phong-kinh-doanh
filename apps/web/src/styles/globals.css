@@ -191,3 +191,9 @@
     }
   }
 }
+
+/* Đèn cảnh báo thẻ khách trọng điểm: đỏ/vàng nhấp nháy, xanh đứng yên. */
+.key-blink-red { --key: 239 68 68; border-color: rgb(var(--key)); animation: key-blink 1.2s ease-in-out infinite; }
+.key-blink-yellow { --key: 245 158 11; border-color: rgb(var(--key)); animation: key-blink 2s ease-in-out infinite; }
+@keyframes key-blink { 50% { border-color: rgb(var(--key) / 0.25); box-shadow: 0 0 14px rgb(var(--key) / 0.45); } }
+@media (prefers-reduced-motion: reduce) { .key-blink-red, .key-blink-yellow { animation: none; } }

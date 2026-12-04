@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { actionPatchSchema, canEditKey, changeDue, contactSchema, goalSchema, issuePatchSchema, missingRoles, ymdToDate } from "./key-account";
+import { cycleOverdue, keyAlerts, actionPatchSchema, canEditKey, changeDue, contactSchema, goalSchema, issuePatchSchema, missingRoles, ymdToDate } from "./key-account";
 
 const s = (role: string, accessLevel = "FULL", id = "u1") => ({ user: { id, role, accessLevel } });
 
@@ -39,5 +39,21 @@ describe("quy tắc", () => {
   it("người liên hệ cần ít nhất 1 vai trò; mục tiêu cần căn cứ", () => {
     expect(contactSchema.safeParse({ name: "A", roles: [] }).success).toBe(false);
     expect(goalSchema.safeParse({ year: 2027, quarter: 1, type: "REVENUE", target: 100, deadline: "2027-03-31", basis: "" }).success).toBe(false);
+  });
+});
+
+describe("đèn cảnh báo", () => {
+  const ok = { contactOverdue: -5, meetOverdue: -10, openActions: 1, overdueActions: 0, openIssues: 0, overdueIssues: 0, overdueDebt: 0 };
+  it("xanh, vàng, đỏ", () => {
+    expect(keyAlerts(ok).light).toBe("GREEN");
+    expect(keyAlerts({ ...ok, contactOverdue: -2 }).light).toBe("YELLOW");
+    expect(keyAlerts({ ...ok, openActions: 0 }).light).toBe("YELLOW");
+    expect(keyAlerts({ ...ok, openActions: 0, overdueDebt: 1 }).light).toBe("RED");
+    expect(keyAlerts({ ...ok, contactOverdue: 1 }).red).toEqual(["Quá hạn liên hệ 1 ngày"]);
+  });
+  it("hạn tính từ ngày vào nhóm, không tính ngược", () => {
+    const added = ymdToDate("2026-12-01");
+    expect(cycleOverdue(added, ymdToDate("2026-11-01"), 7, ymdToDate("2026-12-09"))).toBe(1);
+    expect(cycleOverdue(added, ymdToDate("2026-12-08"), 7, ymdToDate("2026-12-09"))).toBe(-6);
   });
 });

@@ -18,9 +18,9 @@ import { KeyCareTab } from "@/components/care/CarePanel";
 export type Info = {
   customer: { id: string; customerName: string; customerCode: string; salesEmployeeId: string | null; salesEmployeeName: string | null };
   keyAccount: { reason: keyof typeof REASON_LABEL; contactCycleDays: number | null; meetCycleDays: number };
-  selling: boolean; contactCycle: number; missingRoles: ContactRole[]; users: { id: string; name: string }[]; canEdit: boolean; canManage: boolean;
+  selling: boolean; contactCycle: number; missingRoles: ContactRole[]; users: { id: string; name: string }[]; attentions: { id: string; content: string }[]; canEdit: boolean; canManage: boolean;
 };
-type Tab = "overview" | "contacts" | "plan" | "care" | "issues" | "purchases" | "notes";
+type Tab = "overview" | "attention" | "contacts" | "plan" | "care" | "issues" | "purchases" | "notes";
 
 export function KeyProfile({ id }: { id: string }) {
   const [tab, setTab] = useState<Tab>("overview");
@@ -36,8 +36,15 @@ export function KeyProfile({ id }: { id: string }) {
       <h1 className="text-xl font-bold text-ink">{info.customer.customerName}</h1>
       <div className="overflow-x-auto">
         <UxTabs<Tab> label="Hồ sơ khách trọng điểm" value={tab} onChange={setTab}
-          tabs={[["overview", "Tổng quan"], ["contacts", "Người liên hệ"], ["plan", "Mục tiêu & việc"], ["care", "Chăm sóc"], ["issues", "Vấn đề"], ["purchases", "Mua hàng"], ["notes", "Chỉ đạo"]]} />
+          tabs={[["overview", "Tổng quan"], ["attention", "Lưu ý quan trọng"], ["contacts", "Người liên hệ"], ["plan", "Mục tiêu & việc"], ["care", "Chăm sóc"], ["issues", "Vấn đề"], ["purchases", "Mua hàng"], ["notes", "Chỉ đạo"]]} />
       </div>
+      {tab !== "attention" && info.attentions.length > 0 && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-ink">
+          <p className="font-semibold text-amber-400">Lưu ý quan trọng</p>
+          {info.attentions.map((a) => <p key={a.id} className="whitespace-pre-wrap">• {a.content}</p>)}
+        </div>
+      )}
+      {tab === "attention" && <NotesTab {...p} attention />}
       {tab === "overview" && (
         <div className="space-y-3 rounded-2xl border border-gray-200/30 p-4 text-sm text-ink">
           <p>{info.customer.customerCode} · {info.customer.salesEmployeeName ?? "Chưa gán NVKD"} · {REASON_LABEL[info.keyAccount.reason]}</p>

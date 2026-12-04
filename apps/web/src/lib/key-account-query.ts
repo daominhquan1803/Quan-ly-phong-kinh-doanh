@@ -4,7 +4,8 @@ import { companyKey } from "./lead-care";
 import { similarity } from "./text-normalize";
 import { buildMatcher, goalProgress, type Line } from "./purchase-items";
 import { COUNTED_ANY_STOP_WHERE } from "./business-trip-report";
-import { defaultContactCycle } from "./key-account";
+import { cycleOverdue, defaultContactCycle, keyAlerts } from "./key-account";
+import { computeDebtStatus, countsAsOverdue, remainingAmount } from "./debt-status";
 
 const DAY = 86_400_000;
 
@@ -78,6 +79,27 @@ export async function historyReady(): Promise<boolean> {
 export const sellingIds = (purchases: Map<string, Line[]>, now: Date) =>
   new Set([...purchases].filter(([, ls]) => ls.some((l) => l.orderDate.getTime() >= now.getTime() - 365 * DAY)).map(([id]) => id));
 
+const LIGHT_ORDER = { RED: 0, YELLOW: 1, GREEN: 2 } as const;
+
+/** Tiền nợ quá hạn theo khách (gồm mã của hồ sơ đã gộp), cùng quy tắc với tab Vấn đề. */
+async function overdueDebtByCustomer(customers: { id: string; customerCode: string }[]) {
+  const out = new Map<string, number>();
+  if (!customers.length) return out;
+  const byCode = new Map(customers.map((c) => [normalizeCustomerCode(c.customerCode), c.id]));
+  for (const a of await loadAliases(customers.map((c) => c.id))) byCode.set(a.code, a.primaryId);
+  const invoices = await prisma.debtInvoice.findMany({
+    where: { OR: [...byCode.keys()].map((c) => ({ customerCode: { contains: c, mode: "insensitive" as const } })) },
+    select: { customerCode: true, dueDate: true, originalAmount: true, paidAmount: true },
+  });
+  for (const i of invoices) {
+    const id = i.customerCode ? byCode.get(normalizeCustomerCode(i.customerCode)) : undefined;
+    if (!id) continue;
+    const n = { ...i, originalAmount: Number(i.originalAmount), paidAmount: Number(i.paidAmount) };
+    if (countsAsOverdue(computeDebtStatus(n), i.customerCode!)) out.set(id, (out.get(id) ?? 0) + remainingAmount(n.originalAmount, n.paidAmount));
+  }
+  return out;
+}
+
 export async function keyRows(now: Date = new Date()) {
   const keys = await prisma.keyAccount.findMany({
     where: { removedAt: null },
@@ -87,7 +109,7 @@ export async function keyRows(now: Date = new Date()) {
           salesEmployee: { select: { name: true } },
           careLogs: { where: { outcome: { not: "NO_CONTACT" } }, select: { createdAt: true, channel: true } },
           keyActions: { where: { status: "OPEN" }, select: { dueDate: true } },
-          keyIssues: { where: { closedAt: null }, select: { id: true } },
+          keyIssues: { where: { closedAt: null }, select: { dueDate: true } },
           keyGoals: { where: { status: "APPROVED" } },
           tripStops: { where: { ...COUNTED_ANY_STOP_WHERE, trip: { status: "APPROVED" } }, select: { trip: { select: { visitDate: true } } } },
         },
@@ -96,6 +118,7 @@ export async function keyRows(now: Date = new Date()) {
   });
   const purchases = await loadPurchases(keys.map((k) => k.customerId));
   const selling = sellingIds(purchases, now);
+  const debts = await overdueDebtByCustomer(keys.map((k) => k.customer));
   const t = new Date(now.getTime() + 7 * 3600_000);
   const year = t.getUTCFullYear();
   const quarter = Math.floor(t.getUTCMonth() / 3) + 1;
@@ -105,7 +128,21 @@ export async function keyRows(now: Date = new Date()) {
     .map((k) => {
       const c = k.customer;
       const visits = c.tripStops.map((s) => s.trip.visitDate);
+      const contactCycle = k.contactCycleDays ?? defaultContactCycle(selling.has(c.id));
+      const lastContactAt = max([...c.careLogs.map((l) => l.createdAt), ...visits]);
+      const lastMeetAt = max([...c.careLogs.filter((l) => l.channel === "MEET").map((l) => l.createdAt), ...visits]);
+      const overdueActions = c.keyActions.filter((a) => a.dueDate.getTime() < today).length;
+      const alerts = keyAlerts({
+        contactOverdue: cycleOverdue(k.addedAt, lastContactAt, contactCycle, now),
+        meetOverdue: cycleOverdue(k.addedAt, lastMeetAt, k.meetCycleDays, now),
+        openActions: c.keyActions.length,
+        overdueActions,
+        openIssues: c.keyIssues.length,
+        overdueIssues: c.keyIssues.filter((i) => i.dueDate.getTime() < today).length,
+        overdueDebt: debts.get(c.id) ?? 0,
+      });
       return {
+        ...alerts,
         customerId: c.id,
         customerCode: c.customerCode,
         customerName: c.customerName,
@@ -113,17 +150,17 @@ export async function keyRows(now: Date = new Date()) {
         reason: k.reason,
         addedAt: k.addedAt,
         selling: selling.has(c.id),
-        contactCycle: k.contactCycleDays ?? defaultContactCycle(selling.has(c.id)),
+        contactCycle,
         meetCycle: k.meetCycleDays,
-        lastContactAt: max([...c.careLogs.map((l) => l.createdAt), ...visits]),
-        lastMeetAt: max([...c.careLogs.filter((l) => l.channel === "MEET").map((l) => l.createdAt), ...visits]),
+        lastContactAt,
+        lastMeetAt,
         openActions: c.keyActions.length,
-        overdueActions: c.keyActions.filter((a) => a.dueDate.getTime() < today).length,
+        overdueActions,
         openIssues: c.keyIssues.length,
         goals: c.keyGoals
           .filter((g) => g.year === year && g.quarter === quarter)
           .map((g) => ({ type: g.type, target: Number(g.target), progress: goalProgress({ ...g, target: Number(g.target) }, purchases.get(c.id)!) })),
       };
     })
-    .sort((a, b) => a.customerName.localeCompare(b.customerName, "vi"));
+    .sort((a, b) => LIGHT_ORDER[a.light] - LIGHT_ORDER[b.light] || a.customerName.localeCompare(b.customerName, "vi"));
 }

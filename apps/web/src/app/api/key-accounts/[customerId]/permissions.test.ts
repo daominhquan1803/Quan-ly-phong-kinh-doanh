@@ -1,15 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
-const h = vi.hoisted(() => ({ auth: vi.fn(), findFirst: vi.fn(), create: vi.fn(), noteCreate: vi.fn() }));
+const h = vi.hoisted(() => ({ auth: vi.fn(), findFirst: vi.fn(), create: vi.fn(), noteCreate: vi.fn(), noteClose: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: h.auth }));
 vi.mock("@hoanggia/db", () => ({
   normalizeCustomerCode: (s: string) => s,
-  prisma: { customer: { findFirst: h.findFirst }, customerContact: { create: h.create }, keyNote: { create: h.noteCreate } },
+  prisma: { customer: { findFirst: h.findFirst }, customerContact: { create: h.create }, keyNote: { create: h.noteCreate, updateMany: h.noteClose } },
 }));
 
 import { POST as addContact } from "./contacts/route";
-import { POST as addNote } from "./notes/route";
+import { PATCH as closeNote, POST as addNote } from "./notes/route";
 
 const req = (body: unknown) => new NextRequest("http://localhost/x", { method: "POST", body: JSON.stringify(body) });
 const params = { params: { customerId: "c1" } };
@@ -36,6 +36,14 @@ describe("quyền API khách trọng điểm", () => {
   it("VIEWER không ghi được", async () => {
     as("ADMIN", "v", "VIEWER");
     expect((await addContact(req(contact), params)).status).toBe(403);
+  });
+  it("NVKD phụ trách chỉ gỡ được lưu ý quan trọng", async () => {
+    h.noteClose.mockResolvedValue({ count: 1 });
+    as("SALES", "u1");
+    expect((await closeNote(req({ id: "n1" }), params)).status).toBe(200);
+    expect(h.noteClose.mock.calls[0][0].where.type).toBe("ATTENTION");
+    as("SALES", "u2");
+    expect((await closeNote(req({ id: "n1" }), params)).status).toBe(403);
   });
   it("chỉ đạo chỉ ADMIN FULL", async () => {
     as("ADMIN", "o", "OPERATOR");

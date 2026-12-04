@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@hoanggia/db";
 import { noteSchema } from "@/lib/key-account";
 import { isSystemAdmin, ForbiddenError } from "@/lib/rbac";
-import { keyRoute, parse } from "@/lib/key-account-route";
+import { BadInput, keyRoute, parse } from "@/lib/key-account-route";
 
 export const dynamic = "force-dynamic";
 type P = { params: { customerId: string } };
@@ -20,8 +20,11 @@ export const POST = (req: NextRequest, { params }: P) =>
   });
 
 export const PATCH = (req: NextRequest, { params }: P) =>
-  keyRoute(req, params.customerId, "full", async ({ customer }) => {
+  keyRoute(req, params.customerId, "edit", async ({ session, customer }) => {
     const { id } = await req.json();
-    await prisma.keyNote.updateMany({ where: { id: String(id), customerId: customer.id, resolvedAt: null }, data: { resolvedAt: new Date() } });
+    // NVKD phụ trách chỉ được gỡ "lưu ý quan trọng"; chỉ đạo / cần sếp do quản trị đóng.
+    const own = isSystemAdmin(session) ? {} : { type: "ATTENTION" };
+    const r = await prisma.keyNote.updateMany({ where: { id: String(id), customerId: customer.id, resolvedAt: null, ...own }, data: { resolvedAt: new Date() } });
+    if (!r.count) throw new BadInput("Không đóng được mục này");
     return { ok: true };
   });
