@@ -155,6 +155,10 @@ model User {
   defectsClosed          DefectReport[]              @relation("DefectClosedBy")
   defectReplacementsConfirmed DefectReplacement[]    @relation("DefectReplacementConfirmedBy")
   tripStopsAttended           BusinessTripStop[]     @relation("TripStopAttendee")
+  keyActions        KeyAction[]      @relation("KeyActionAssignee")
+  keyIssues         KeyIssue[]       @relation("KeyIssueOwner")
+  keyIssueUpdates   KeyIssueUpdate[] @relation("KeyIssueUpdateAuthor")
+  keyNotes          KeyNote[]        @relation("KeyNoteAuthor")
   tripStopsAdded              BusinessTripStop[]     @relation("TripStopAddedBy")
   tripStopSupports            BusinessTripStopSupporter[] @relation("TripStopSupporter")
   defectResponsibilities DefectResponsible[]         @relation("DefectResponsibleUser")
@@ -269,6 +273,9 @@ model CustomerCareLog {
   needValueBand String?
   // Hẹn chăm sóc lại — app nhắc đúng ngày
   followUpAt    DateTime?
+  // Người đã gặp / liên hệ (bắt buộc với khách trọng điểm khi liên lạc được)
+  contactId     String?
+  contact       CustomerContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
   createdAt     DateTime       @default(now())
   // Lần chăm sóc tạo tự động từ Google Sheet: "<khoá dòng>|<ngày liên hệ>" (cập nhật tại chỗ khi sheet đổi, không nhân đôi). Ghi tay = null.
   sheetKey      String?        @unique
@@ -670,6 +677,13 @@ model Customer {
 
   careLogs  CustomerCareLog[]
   tripStops BusinessTripStop[] @relation("TripStopCustomer")
+  keyAccounts        KeyAccount[]
+  contacts           CustomerContact[]
+  keyGoals           KeyGoal[]
+  keyActions         KeyAction[]
+  keyIssues          KeyIssue[]
+  keyNotes           KeyNote[]
+  keyPurchaseAliases KeyPurchaseAlias[]
 
   @@index([mergedIntoId])
   @@map("customers")
@@ -1954,4 +1968,139 @@ model LeadMxhTarget {
 
   @@unique([employeeId, weekStart])
   @@map("lead_mxh_targets")
+}
+
+// ----- Khách trọng điểm (GĐ1b), spec docs/superpowers/specs/2026-12-03-khach-trong-diem-gd1-design.md -----
+model KeyAccount {
+  id               String    @id @default(cuid())
+  customerId       String
+  customer         Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  addedAt          DateTime  @default(now())
+  removedAt        DateTime?
+  reason           String // REVENUE | POTENTIAL | STRATEGIC
+  // null = mặc định theo đang bán (7) / đang tiếp cận (14)
+  contactCycleDays Int?
+  meetCycleDays    Int       @default(30)
+
+  @@index([customerId])
+  @@map("key_accounts")
+}
+
+model CustomerContact {
+  id           String            @id @default(cuid())
+  customerId   String
+  customer     Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name         String
+  roles        String[] // DECIDER | BUYER | WAREHOUSE | QC | OTHER
+  phone        String?
+  email        String?
+  relationNote String?
+  active       Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  careLogs     CustomerCareLog[]
+
+  @@index([customerId])
+  @@map("customer_contacts")
+}
+
+model KeyGoal {
+  id           String      @id @default(cuid())
+  customerId   String
+  customer     Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  year         Int
+  quarter      Int
+  type         String // REVENUE | FIRST_PO | NEW_ITEM | SHARE
+  target       Decimal     @db.Decimal(18, 2) // REVENUE: VND gồm VAT; NEW_ITEM: số mặt hàng; SHARE: %; FIRST_PO: 1
+  deadline     DateTime
+  basis        String
+  status       String      @default("PROPOSED") // PROPOSED | APPROVED | REJECTED
+  result       String?
+  createdById  String
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime    @default(now())
+  actions      KeyAction[]
+
+  @@index([customerId, year, quarter])
+  @@map("key_goals")
+}
+
+model KeyAction {
+  id         String    @id @default(cuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  goalId     String?
+  goal       KeyGoal?  @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  content    String
+  assigneeId String
+  assignee   User      @relation("KeyActionAssignee", fields: [assigneeId], references: [id])
+  dueDate    DateTime
+  dueHistory Json      @default("[]") // [{ from, to, reason, byId, at }]
+  status     String    @default("OPEN") // OPEN | DONE
+  result     String?
+  closedAt   DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([customerId, status])
+  @@index([assigneeId, status])
+  @@map("key_actions")
+}
+
+model KeyIssue {
+  id          String           @id @default(cuid())
+  customerId  String
+  customer    Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  type        String // PRICE | QUALITY | DELIVERY | DEBT | OTHER
+  description String
+  ownerId     String
+  owner       User             @relation("KeyIssueOwner", fields: [ownerId], references: [id])
+  dueDate     DateTime
+  resolution  String?
+  closedAt    DateTime?
+  createdAt   DateTime         @default(now())
+  updates     KeyIssueUpdate[]
+
+  @@index([customerId, closedAt])
+  @@map("key_issues")
+}
+
+model KeyIssueUpdate {
+  id        String   @id @default(cuid())
+  issueId   String
+  issue     KeyIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  content   String
+  authorId  String
+  author    User     @relation("KeyIssueUpdateAuthor", fields: [authorId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@map("key_issue_updates")
+}
+
+model KeyNote {
+  id         String    @id @default(cuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  type       String // NEED_BOSS | DIRECTIVE
+  content    String
+  authorId   String
+  author     User      @relation("KeyNoteAuthor", fields: [authorId], references: [id])
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([customerId, createdAt])
+  @@map("key_notes")
+}
+
+// Gán tay: đơn AMIS ghi dưới tên/mã khác của khách. accountKey = purchaseAccountKey() trong lib/purchase-items.ts.
+model KeyPurchaseAlias {
+  accountKey  String   @id
+  accountName String
+  accountCode String?
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@index([customerId])
+  @@map("key_purchase_aliases")
 }
