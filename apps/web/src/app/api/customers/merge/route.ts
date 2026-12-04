@@ -41,8 +41,21 @@ export async function POST(req: NextRequest) {
 
     const fill = mergeFill(primary, secondaries);
     const from = { in: secondaryIds };
+    // Mỗi khách chỉ 1 lượt đang trong nhóm: mã chính đã có thì đóng lượt của mã phụ; nhiều mã phụ cùng đang trong nhóm thì giữ 1.
+    const actives = await prisma.keyAccount.findMany({ where: { customerId: { in: [primaryId, ...secondaryIds] }, removedAt: null }, orderBy: { addedAt: "asc" } });
+    const keep = actives.find((k) => k.customerId === primaryId) ?? actives[0];
+    const closeIds = actives.filter((k) => k.id !== keep?.id).map((k) => k.id);
+    const move = { where: { customerId: from }, data: { customerId: primaryId } };
     const [care] = await prisma.$transaction([
       prisma.customerCareLog.updateMany({ where: { customerId: from }, data: { customerId: primaryId } }),
+      prisma.keyAccount.updateMany({ where: { id: { in: closeIds } }, data: { removedAt: new Date() } }),
+      prisma.keyAccount.updateMany(move),
+      prisma.customerContact.updateMany(move),
+      prisma.keyGoal.updateMany(move),
+      prisma.keyAction.updateMany(move),
+      prisma.keyIssue.updateMany(move),
+      prisma.keyNote.updateMany(move),
+      prisma.keyPurchaseAlias.updateMany(move),
       prisma.businessTripStop.updateMany({ where: { customerId: from }, data: { customerId: primaryId } }),
       prisma.customerStageHistory.updateMany({ where: { customerId: from }, data: { customerId: primaryId } }),
       // Hồ sơ từng gộp vào mã phụ thì trỏ thẳng sang mã chính.

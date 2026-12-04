@@ -53,7 +53,7 @@ export async function customerDataSummary(customer: { id: string; customerCode: 
   const args = { where: { customerCode: { contains: code, mode: "insensitive" as const } }, distinct: ["customerCode" as const], select: { customerCode: true as const } };
   const sameCode = (rows: { customerCode: string | null }[]) => rows.some((r) => normalizeCustomerCode(r.customerCode) === code);
 
-  const [care, stages, trips, merged, invoices, orders, payments, po, slips, defects] = await Promise.all([
+  const [care, stages, trips, merged, invoices, orders, payments, po, slips, defects, keys, contacts] = await Promise.all([
     prisma.customerCareLog.count({ where: { customerId: id } }),
     prisma.customerStageHistory.count({ where: { customerId: id } }),
     prisma.businessTripStop.count({ where: { customerId: id } }),
@@ -64,10 +64,13 @@ export async function customerDataSummary(customer: { id: string; customerCode: 
     prisma.poTrackingLine.findMany(args),
     prisma.pickingSlip.findMany(args),
     prisma.defectReport.findMany(args),
+    prisma.keyAccount.count({ where: { customerId: id } }),
+    prisma.customerContact.count({ where: { customerId: id } }),
   ]);
 
   return [
     care > 0 && "lịch sử chăm sóc",
+    keys + contacts > 0 && "hồ sơ khách trọng điểm",
     stages > 0 && "lịch sử tiến trình",
     trips > 0 && "lịch công tác",
     merged > 0 && "hồ sơ đã gộp vào",

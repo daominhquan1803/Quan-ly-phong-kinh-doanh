@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
-const h = vi.hoisted(() => ({ auth: vi.fn(), findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn(), careUpdateMany: vi.fn(), tx: vi.fn() }));
+const h = vi.hoisted(() => ({ auth: vi.fn(), findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn(), careUpdateMany: vi.fn(), contactUpdateMany: vi.fn(), tx: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: h.auth }));
 vi.mock("@/lib/customer-invoice-sync", () => ({ assignCustomerToUnassignedInvoices: vi.fn() }));
 vi.mock("@hoanggia/db", () => ({
@@ -11,6 +11,13 @@ vi.mock("@hoanggia/db", () => ({
     customerCareLog: { updateMany: h.careUpdateMany },
     businessTripStop: { updateMany: vi.fn() },
     customerStageHistory: { updateMany: vi.fn() },
+    keyAccount: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn() },
+    customerContact: { updateMany: h.contactUpdateMany },
+    keyGoal: { updateMany: vi.fn() },
+    keyAction: { updateMany: vi.fn() },
+    keyIssue: { updateMany: vi.fn() },
+    keyNote: { updateMany: vi.fn() },
+    keyPurchaseAlias: { updateMany: vi.fn() },
     $transaction: h.tx,
   },
 }));
@@ -35,6 +42,11 @@ describe("POST /api/customers/merge", () => {
     expect(h.careUpdateMany).toHaveBeenCalledWith({ where: { customerId: { in: ["b"] } }, data: { customerId: "a" } });
     expect(h.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["b"] } }, data: { mergedIntoId: "a", lockedAt: null } });
     expect(h.update).toHaveBeenCalledWith({ where: { id: "a" }, data: { address: "Bắc Ninh" } });
+  });
+
+  it("chuyển hồ sơ trọng điểm sang mã chính", async () => {
+    await post({ primaryId: "a", secondaryIds: ["b"] });
+    expect(h.contactUpdateMany).toHaveBeenCalledWith({ where: { customerId: { in: ["b"] } }, data: { customerId: "a" } });
   });
 
   it("THẤT BẠI: NVKD và ADMIN không phải mức FULL -> 403, không ghi", async () => {
