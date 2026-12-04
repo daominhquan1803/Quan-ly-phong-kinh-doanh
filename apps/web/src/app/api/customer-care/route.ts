@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@hoanggia/db";
 import { requireSession, UnauthorizedError } from "@/lib/rbac";
 import { careLogSchema, normalizeCareLog } from "@/lib/customer-care";
+import { canEditKey, ymdToDate } from "@/lib/key-account";
 import { lostMessages } from "@/lib/customer-care-alerts";
 
 export const dynamic = "force-dynamic";
@@ -12,15 +13,15 @@ export async function GET(req: NextRequest) {
     const session = await requireSession();
     const customerId = new URL(req.url).searchParams.get("customerId");
     if (!customerId) return NextResponse.json({ error: "Thiếu customerId" }, { status: 400 });
-    const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { salesEmployeeId: true } });
-    if (!customer || (session.user.role !== "ADMIN" && customer.salesEmployeeId !== session.user.id)) {
+    const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { salesEmployeeId: true, keyAccounts: { where: { removedAt: null }, select: { id: true } } } });
+    if (!customer || (session.user.role !== "ADMIN" && customer.salesEmployeeId !== session.user.id && !customer.keyAccounts.length)) {
       return NextResponse.json({ error: "Không tìm thấy khách hàng" }, { status: 404 });
     }
     const logs = await prisma.customerCareLog.findMany({
       where: { customerId },
       orderBy: { createdAt: "desc" },
       take: 50,
-      include: { employee: { select: { id: true, name: true } }, photos: { select: { id: true } } },
+      include: { employee: { select: { id: true, name: true } }, contact: { select: { name: true } }, photos: { select: { id: true } } },
     });
     return NextResponse.json({ logs });
   } catch (err) {
@@ -40,18 +41,32 @@ export async function POST(req: NextRequest) {
     }
     const customer = await prisma.customer.findUnique({
       where: { id: parsed.data.customerId },
-      select: { id: true, salesEmployeeId: true },
+      select: { id: true, salesEmployeeId: true, keyAccounts: { where: { removedAt: null }, select: { id: true } } },
     });
-    if (!customer || (session.user.role !== "ADMIN" && customer.salesEmployeeId !== session.user.id)) {
+    if (!customer || !canEditKey(session, customer.salesEmployeeId)) {
       return NextResponse.json({ error: "Không tìm thấy khách hàng" }, { status: 404 });
     }
     // Ảnh phải do chính người ghi tải lên và chưa gắn vào lần ghi nào.
     const photoIds = Array.from(new Set(parsed.data.photoIds));
     const own = await prisma.careLogPhoto.count({ where: { id: { in: photoIds }, uploaderId: session.user.id, logId: null } });
     if (own !== photoIds.length) return NextResponse.json({ error: "Ảnh đính kèm không hợp lệ, hãy tải lại ảnh" }, { status: 400 });
+    const isKey = customer.keyAccounts.length > 0;
+    const { nextAction, outcome, contactId } = parsed.data;
+    const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
+    if (isKey) {
+      if (!nextAction) return bad("Khách trọng điểm: nhập việc tiếp theo và hạn");
+      if (outcome !== "NO_CONTACT") {
+        if (!contactId) return bad("Khách trọng điểm: chọn người đã liên hệ");
+        if (!parsed.data.note?.trim()) return bad("Khách trọng điểm: ghi nội dung trao đổi");
+      }
+    }
+    if (contactId && !(await prisma.customerContact.count({ where: { id: contactId, customerId: customer.id } }))) return bad("Người liên hệ không thuộc khách này");
     const data = normalizeCareLog(parsed.data, new Date());
-    const log = await prisma.customerCareLog.create({
-      data: { ...data, employeeId: session.user.id, photos: { connect: photoIds.map((id) => ({ id })) } },
+    if (isKey) data.followUpAt = ymdToDate(nextAction!.dueDate);
+    const log = await prisma.$transaction(async (tx) => {
+      const created = await tx.customerCareLog.create({ data: { ...data, employeeId: session.user.id, photos: { connect: photoIds.map((id) => ({ id })) } } });
+      if (isKey) await tx.keyAction.create({ data: { customerId: customer.id, content: nextAction!.content, assigneeId: session.user.id, dueDate: ymdToDate(nextAction!.dueDate) } });
+      return created;
     });
     if (log.outcome === "LOST") {
       // Mất khách: báo trưởng phòng NGAY (Zalo bot gửi trong ~1 phút). Lỗi báo không làm hỏng việc ghi.

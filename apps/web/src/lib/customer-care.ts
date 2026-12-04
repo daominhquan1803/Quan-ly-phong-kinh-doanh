@@ -56,6 +56,8 @@ export const careLogSchema = z
     /** Số ngày hẹn chăm sóc lại (3 / 7 / 30...). */
     followUpDays: z.number().int().min(1).max(365).optional().nullable(),
     /** Id ảnh đã tải lên (/api/customer-care/photos) — ít nhất 1 ảnh. */
+    contactId: z.string().min(1).optional().nullable(),
+    nextAction: z.object({ content: z.string().trim().min(1, "Nhập việc tiếp theo").max(1000), dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Chọn hạn việc tiếp theo") }).optional().nullable(),
     photoIds: z.array(z.string().min(1)).min(1, "Đính kèm ít nhất 1 ảnh minh chứng (tin nhắn Zalo, cuộc gọi hoặc ảnh gặp khách)").max(MAX_CARE_PHOTOS, `Tối đa ${MAX_CARE_PHOTOS} ảnh`),
   })
   .superRefine((v, ctx) => {
@@ -89,6 +91,7 @@ export function normalizeCareLog(input: CareLogInput, now: Date) {
     expectedMonth: o === "UPCOMING_ORDER" || o === "NEW_NEED" ? input.expectedMonth ?? null : null,
     needGroup: o === "NEW_NEED" ? input.needGroup?.trim() || null : null,
     needValueBand: o === "NEW_NEED" ? input.needValueBand ?? null : null,
+    contactId: o === "NO_CONTACT" ? null : input.contactId ?? null,
     followUpAt: followUpDays ? new Date(now.getTime() + followUpDays * 86_400_000) : null,
   };
 }
