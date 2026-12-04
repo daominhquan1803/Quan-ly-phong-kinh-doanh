@@ -67,6 +67,7 @@ interface CareLogRow {
   needGroup?: string | null;
   needValueBand?: string | null;
   followUpAt?: string | null;
+  contact?: { name: string } | null;
 }
 
 export function CarePanel() {
@@ -205,6 +206,19 @@ function QuickLog({ customer, onSaved }: { customer: CareCustomerRow; onSaved: (
   const [followUpDays, setFollowUpDays] = useState<number | null>(null);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
+  const key = useQuery({
+    queryKey: ["key-contacts", customer.id, "care"],
+    queryFn: async () => {
+      const res = await fetch(`/api/key-accounts/${customer.id}/contacts`);
+      if (res.status === 404) return null; // khách thường
+      if (!res.ok) throw new Error("Không tải được người liên hệ");
+      return (await res.json()) as { contacts: { id: string; name: string; active: boolean }[] };
+    },
+  });
+  const isKey = !!key.data;
+  const [contactId, setContactId] = useState("");
+  const [nextContent, setNextContent] = useState("");
+  const [nextDue, setNextDue] = useState("");
 
   const save = useMutation({
     mutationFn: async () => {
@@ -222,6 +236,8 @@ function QuickLog({ customer, onSaved }: { customer: CareCustomerRow; onSaved: (
           note: note || null,
           followUpDays,
           photoIds,
+          contactId: contactId || null,
+          nextAction: isKey ? { content: nextContent, dueDate: nextDue } : null,
         }),
       });
       const body = await res.json();
@@ -240,6 +256,11 @@ function QuickLog({ customer, onSaved }: { customer: CareCustomerRow; onSaved: (
       setNote("");
       setFollowUpDays(null);
       setPhotoIds([]);
+      setContactId("");
+      setNextContent("");
+      setNextDue("");
+      queryClient.invalidateQueries({ queryKey: ["key-actions"] });
+      queryClient.invalidateQueries({ queryKey: ["key-accounts"] });
     },
   });
 
@@ -327,16 +348,35 @@ function QuickLog({ customer, onSaved }: { customer: CareCustomerRow; onSaved: (
       <Label>Ảnh minh chứng (bắt buộc)</Label>
       <PhotoPicker ids={photoIds} onChange={setPhotoIds} />
 
-      <Label>Hẹn chăm sóc lại</Label>
-      <div className="flex flex-wrap gap-2">
-        {FOLLOW_UPS.map((f) => (
-          <Chip key={f.days} active={followUpDays === f.days} onClick={() => setFollowUpDays(followUpDays === f.days ? null : f.days)}>
-            {f.label}
-          </Chip>
-        ))}
-      </div>
-      {outcome === "NO_CONTACT" && !followUpDays && (
-        <p className="mt-2 text-xs text-muted-foreground">Không chọn thì app tự hẹn gọi lại sau 3 ngày.</p>
+      {isKey ? (
+        <>
+          {outcome !== "NO_CONTACT" && (
+            <>
+              <Label>Người đã liên hệ / gặp (bắt buộc)</Label>
+              <div className="flex flex-wrap gap-2">
+                {key.data!.contacts.filter((c) => c.active).map((c) => <Chip key={c.id} active={contactId === c.id} onClick={() => setContactId(c.id)}>{c.name}</Chip>)}
+              </div>
+              {key.data!.contacts.every((c) => !c.active) && <p className="text-xs text-alert">Chưa có người liên hệ — thêm trong hồ sơ khách trọng điểm.</p>}
+            </>
+          )}
+          <Label>Việc tiếp theo và hạn (bắt buộc)</Label>
+          <input aria-label="Việc tiếp theo" value={nextContent} onChange={(e) => setNextContent(e.target.value)} className="w-full rounded-lg border border-gray-200/40 bg-transparent px-3 py-2 text-sm text-ink" />
+          <input aria-label="Hạn việc tiếp theo" type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} className="mt-2 w-full rounded-lg border border-gray-200/40 bg-transparent px-3 py-2 text-sm text-ink" />
+        </>
+      ) : (
+        <>
+          <Label>Hẹn chăm sóc lại</Label>
+          <div className="flex flex-wrap gap-2">
+            {FOLLOW_UPS.map((f) => (
+              <Chip key={f.days} active={followUpDays === f.days} onClick={() => setFollowUpDays(followUpDays === f.days ? null : f.days)}>
+                {f.label}
+              </Chip>
+            ))}
+          </div>
+          {outcome === "NO_CONTACT" && !followUpDays && (
+            <p className="mt-2 text-xs text-muted-foreground">Không chọn thì app tự hẹn gọi lại sau 3 ngày.</p>
+          )}
+        </>
       )}
 
       {save.isError && <p className="mt-3 text-sm text-alert">{(save.error as Error).message}</p>}
@@ -346,7 +386,7 @@ function QuickLog({ customer, onSaved }: { customer: CareCustomerRow; onSaved: (
         </p>
       )}
       <button
-        disabled={!outcome || save.isPending || photoIds.length === 0 || (NOTE_REQUIRED.includes(outcome) && !note.trim())}
+        disabled={!outcome || save.isPending || photoIds.length === 0 || (NOTE_REQUIRED.includes(outcome) && !note.trim()) || key.isLoading || (isKey && (!nextContent.trim() || !nextDue || (outcome !== "NO_CONTACT" && (!contactId || !note.trim()))))}
         onClick={() => save.mutate()}
         className="mt-4 w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-black disabled:opacity-40"
       >
@@ -462,7 +502,7 @@ function History({ customerId }: { customerId: string }) {
               {CARE_OUTCOME_LABEL[l.outcome]} <span className="text-muted-foreground">· {CARE_CHANNEL_LABEL[l.channel]}</span>
             </p>
             <p className="text-xs text-muted-foreground">
-              {formatDateVN(l.createdAt)} · {l.employee.name}
+              {formatDateVN(l.createdAt)} · {l.employee.name}{l.contact && ` · gặp ${l.contact.name}`}
             </p>
             {(l.issueType || l.needGroup || l.expectedMonth) && (
               <p className="mt-0.5 text-xs text-ink2">
@@ -481,6 +521,26 @@ function History({ customerId }: { customerId: string }) {
           {all ? "Thu gọn" : `Xem tất cả ${data.length} lần`}
         </button>
       )}
+    </div>
+  );
+}
+
+/** Tab "Chăm sóc" trong hồ sơ khách trọng điểm: dùng lại khung ghi nhanh và lịch sử. */
+export function KeyCareTab({ customerId, canEdit }: { customerId: string; canEdit: boolean }) {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ["care-overview"],
+    queryFn: async () => {
+      const res = await fetch("/api/customer-care/overview");
+      if (!res.ok) throw new Error("Không tải được danh sách khách");
+      return (await res.json()).customers as CareCustomerRow[];
+    },
+  });
+  const customer = data?.find((c) => c.id === customerId);
+  return (
+    <div className="space-y-4">
+      {canEdit && customer && <QuickLog customer={customer} onSaved={() => queryClient.invalidateQueries({ queryKey: ["care-overview"] })} />}
+      <History customerId={customerId} />
     </div>
   );
 }
