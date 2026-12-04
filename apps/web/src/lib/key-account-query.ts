@@ -2,7 +2,9 @@ import { prisma, normalizeCustomerCode } from "@hoanggia/db";
 import { loadAliases, VISIBLE_CUSTOMER } from "./customer-merge";
 import { companyKey } from "./lead-care";
 import { similarity } from "./text-normalize";
-import { buildMatcher, type Line } from "./purchase-items";
+import { buildMatcher, goalProgress, type Line } from "./purchase-items";
+import { COUNTED_ANY_STOP_WHERE } from "./business-trip-report";
+import { defaultContactCycle } from "./key-account";
 
 const DAY = 86_400_000;
 
@@ -62,3 +64,53 @@ export async function historyReady(): Promise<boolean> {
 
 export const sellingIds = (purchases: Map<string, Line[]>, now: Date) =>
   new Set([...purchases].filter(([, ls]) => ls.some((l) => l.orderDate.getTime() >= now.getTime() - 365 * DAY)).map(([id]) => id));
+
+export async function keyRows(now: Date = new Date()) {
+  const keys = await prisma.keyAccount.findMany({
+    where: { removedAt: null },
+    include: {
+      customer: {
+        include: {
+          salesEmployee: { select: { name: true } },
+          careLogs: { where: { outcome: { not: "NO_CONTACT" } }, select: { createdAt: true, channel: true } },
+          keyActions: { where: { status: "OPEN" }, select: { dueDate: true } },
+          keyIssues: { where: { closedAt: null }, select: { id: true } },
+          keyGoals: { where: { status: "APPROVED" } },
+          tripStops: { where: { ...COUNTED_ANY_STOP_WHERE, trip: { status: "APPROVED" } }, select: { trip: { select: { visitDate: true } } } },
+        },
+      },
+    },
+  });
+  const purchases = await loadPurchases(keys.map((k) => k.customerId));
+  const selling = sellingIds(purchases, now);
+  const t = new Date(now.getTime() + 7 * 3600_000);
+  const year = t.getUTCFullYear();
+  const quarter = Math.floor(t.getUTCMonth() / 3) + 1;
+  const today = Date.UTC(year, t.getUTCMonth(), t.getUTCDate()) - 7 * 3600_000;
+  const max = (xs: Date[]) => (xs.length ? new Date(Math.max(...xs.map((x) => x.getTime()))) : null);
+  return keys
+    .map((k) => {
+      const c = k.customer;
+      const visits = c.tripStops.map((s) => s.trip.visitDate);
+      return {
+        customerId: c.id,
+        customerCode: c.customerCode,
+        customerName: c.customerName,
+        salesEmployee: c.salesEmployee?.name ?? null,
+        reason: k.reason,
+        addedAt: k.addedAt,
+        selling: selling.has(c.id),
+        contactCycle: k.contactCycleDays ?? defaultContactCycle(selling.has(c.id)),
+        meetCycle: k.meetCycleDays,
+        lastContactAt: max([...c.careLogs.map((l) => l.createdAt), ...visits]),
+        lastMeetAt: max([...c.careLogs.filter((l) => l.channel === "MEET").map((l) => l.createdAt), ...visits]),
+        openActions: c.keyActions.length,
+        overdueActions: c.keyActions.filter((a) => a.dueDate.getTime() < today).length,
+        openIssues: c.keyIssues.length,
+        goals: c.keyGoals
+          .filter((g) => g.year === year && g.quarter === quarter)
+          .map((g) => ({ type: g.type, target: Number(g.target), progress: goalProgress({ ...g, target: Number(g.target) }, purchases.get(c.id)!) })),
+      };
+    })
+    .sort((a, b) => a.customerName.localeCompare(b.customerName, "vi"));
+}
