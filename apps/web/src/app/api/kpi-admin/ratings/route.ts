@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@hoanggia/db";
 import { requireSession, isSystemAdmin, UnauthorizedError, ForbiddenError } from "@/lib/rbac";
+import { assertMonthOpen, KpiLockError } from "@/lib/kpi-snapshot";
 
 export const dynamic = "force-dynamic";
 
@@ -41,12 +42,14 @@ export async function DELETE(req: NextRequest) {
     if (raterId && raterId !== session.user.id && !isSystemAdmin(session)) throw new ForbiddenError("Chỉ quản trị hệ thống thu hồi được đánh giá của người khác");
     if (!raterId && session.user.role !== "SALES") throw new ForbiddenError("Chọn đánh giá của NVKD cần thu hồi");
     const [year, month] = parsed.data.month.split("-").map(Number);
+    await assertMonthOpen(year, month);
     const { count } = await prisma.adminSatisfactionRating.deleteMany({ where: { adminId, raterId: raterId ?? session.user.id, year, month } });
     if (count === 0) return NextResponse.json({ error: "Không có đánh giá để thu hồi" }, { status: 404 });
     return NextResponse.json({ ok: true });
   } catch (err) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: err.message }, { status: 401 });
     if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 });
+    if (err instanceof KpiLockError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("kpi-admin ratings DELETE error", err);
     return NextResponse.json({ error: "Không thu hồi được" }, { status: 500 });
   }
@@ -70,6 +73,7 @@ export async function POST(req: NextRequest) {
     const [year, month] = parsed.data.month.split("-").map(Number);
     const admin = await prisma.user.findFirst({ where: { id: adminId, role: "ADMIN", accessLevel: "OPERATOR" }, select: { id: true } });
     if (!admin) return NextResponse.json({ error: "Không phải Admin kinh doanh" }, { status: 400 });
+    await assertMonthOpen(year, month);
     const rating = await prisma.adminSatisfactionRating.upsert({
       where: { adminId_raterId_year_month: { adminId, raterId: session.user.id, year, month } },
       create: { adminId, raterId: session.user.id, year, month, score, comment: comment || null },
@@ -79,6 +83,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: err.message }, { status: 401 });
     if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 });
+    if (err instanceof KpiLockError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("kpi-admin ratings POST error", err);
     return NextResponse.json({ error: "Không lưu được" }, { status: 500 });
   }

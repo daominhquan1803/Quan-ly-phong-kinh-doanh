@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@hoanggia/db";
 import { requireSystemAdmin, ForbiddenError, UnauthorizedError } from "@/lib/rbac";
 import { z } from "zod";
+import { assertMonthOpen, KpiLockError } from "@/lib/kpi-snapshot";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    await assertMonthOpen(year, month);
+
     const entry = await prisma.kpiMonthlyEntry.upsert({
       where: { employeeId_year_month: { employeeId, year, month } },
       update: { ...fields, updatedById: session.user.id },
@@ -59,6 +62,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: err.message }, { status: 401 });
     if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 });
+    if (err instanceof KpiLockError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("kpi/entries POST error", err);
     return NextResponse.json({ error: "Không lưu được chỉ tiêu KPI" }, { status: 500 });
   }

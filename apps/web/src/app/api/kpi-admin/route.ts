@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@hoanggia/db";
 import { requireAdmin, UnauthorizedError, ForbiddenError } from "@/lib/rbac";
 import { getAdminKpi } from "@/lib/admin-kpi";
+import { getActiveSnapshot } from "@/lib/kpi-snapshot";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -14,6 +15,16 @@ export async function GET(req: NextRequest) {
     const month = searchParams.get("month") ?? new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return NextResponse.json({ error: "Tháng không hợp lệ (YYYY-MM)" }, { status: 400 });
     const [year, m] = month.split("-").map(Number);
+
+    const snap = await getActiveSnapshot(year, m);
+    if (snap) {
+      const admins = snap.data.admins.map((a) => ({ id: a.adminId, name: a.adminName }));
+      if (admins.length === 0) return NextResponse.json({ admins, kpi: null });
+      const adminId = searchParams.get("adminId") ?? (admins.some((a) => a.id === session.user.id) ? session.user.id : admins[0].id);
+      const found = snap.data.admins.find((a) => a.adminId === adminId);
+      if (!found) return NextResponse.json({ error: "Không phải tài khoản Admin kinh doanh" }, { status: 400 });
+      return NextResponse.json({ admins, adminId, kpi: found.kpi });
+    }
 
     const admins = await prisma.user.findMany({
       where: { role: "ADMIN", accessLevel: "OPERATOR", active: true },

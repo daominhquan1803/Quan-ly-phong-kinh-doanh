@@ -1,11 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
-const h = vi.hoisted(() => ({ auth: vi.fn(), deleteMany: vi.fn() }));
+const h = vi.hoisted(() => ({ auth: vi.fn(), deleteMany: vi.fn(), upsert: vi.fn(), open: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: h.auth }));
-vi.mock("@hoanggia/db", () => ({ prisma: { adminSatisfactionRating: { deleteMany: h.deleteMany } } }));
+vi.mock("@hoanggia/db", () => ({ prisma: { adminSatisfactionRating: { deleteMany: h.deleteMany, upsert: h.upsert }, user: { findFirst: async () => ({ id: "u-ad" }) } } }));
+vi.mock("@/lib/kpi-snapshot", () => ({
+  assertMonthOpen: h.open,
+  KpiLockError: class extends Error { constructor(m: string, public status: number) { super(m); } },
+}));
 
-import { DELETE } from "./route";
+import { DELETE, POST } from "./route";
+import { KpiLockError } from "@/lib/kpi-snapshot";
 
 const SYSTEM = { user: { id: "u-quan", role: "ADMIN", accessLevel: "FULL" } };
 const OPERATOR = { user: { id: "u-ad", role: "ADMIN", accessLevel: "OPERATOR" } };
@@ -44,6 +49,14 @@ describe("thu hồi đánh giá mức hài lòng", () => {
     h.auth.mockResolvedValue(OPERATOR);
     const res = await del({ adminId: "u-ad", month: "2026-11", raterId: "u-tung" });
     expect(res.status).toBe(403);
+  });
+
+  it("tháng đã chốt thì POST báo 409, không ghi", async () => {
+    h.auth.mockResolvedValue(SALES);
+    h.open.mockRejectedValueOnce(new KpiLockError("đã chốt", 409));
+    const res = await POST(new NextRequest("http://localhost/api/kpi-admin/ratings", { method: "POST", body: JSON.stringify({ adminId: "u-ad", month: "2026-11", score: 5 }) }));
+    expect(res.status).toBe(409);
+    expect(h.upsert).not.toHaveBeenCalled();
   });
 
   it("không có đánh giá thì báo 404", async () => {

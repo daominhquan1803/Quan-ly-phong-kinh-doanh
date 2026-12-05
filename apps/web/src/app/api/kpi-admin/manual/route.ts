@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@hoanggia/db";
 import { requireSystemAdmin, UnauthorizedError, ForbiddenError } from "@/lib/rbac";
+import { assertMonthOpen, KpiLockError } from "@/lib/kpi-snapshot";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,7 @@ export async function PUT(req: NextRequest) {
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ" }, { status: 400 });
     const { adminId, year, month, ...rest } = parsed.data;
     const data = { documentsPct: rest.documentsPct, attitudeScore: rest.attitudeScore, note: rest.note || null, updatedById: session.user.id };
+    await assertMonthOpen(year, month);
     const manual = await prisma.adminKpiManual.upsert({
       where: { adminId_year_month: { adminId, year, month } },
       create: { adminId, year, month, ...data },
@@ -31,6 +33,7 @@ export async function PUT(req: NextRequest) {
   } catch (err) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: err.message }, { status: 401 });
     if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 });
+    if (err instanceof KpiLockError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("kpi-admin manual PUT error", err);
     return NextResponse.json({ error: "Không lưu được" }, { status: 500 });
   }
