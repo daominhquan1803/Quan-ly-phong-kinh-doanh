@@ -1862,6 +1862,37 @@ model AdminSatisfactionRating {
   @@map("admin_satisfaction_ratings")
 }
 
+/// Bản chốt KPI tháng. Bản hiệu lực: reopenedAt = null (partial unique index trong migration).
+model KpiMonthSnapshot {
+  id           String    @id @default(cuid())
+  year         Int
+  month        Int
+  version      Int
+  data         Json
+  lockedAt     DateTime  @default(now())
+  lockedById   String
+  reopenedAt   DateTime?
+  reopenedById String?
+  reopenReason String?
+
+  @@unique([year, month, version])
+  @@map("kpi_month_snapshots")
+}
+
+/// Nhận xét đánh giá KPI, mỗi người mỗi tháng một ô.
+model KpiReviewNote {
+  id          String   @id @default(cuid())
+  year        Int
+  month       Int
+  userId      String
+  note        String
+  updatedById String
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@unique([year, month, userId])
+  @@map("kpi_review_notes")
+}
+
 // ---------- Lead quét MXH / khách tiềm năng (đọc từ Google Sheet "Theo dõi khách tiềm năng - PKD1") ----------
 // Nhập bằng file Excel tải từ sheet (Quản trị hệ thống). Sheet là nguồn gốc: nhập lại thì cập nhật theo khoá `sourceKey`.
 // status: NEW (chưa giao) | ASSIGNED (đã giao, chưa liên hệ) | INCOMPLETE (có ghi liên hệ nhưng thiếu thông tin → KHÔNG ghi nhận) | CONTACTED (đủ thông tin → ghi nhận)
