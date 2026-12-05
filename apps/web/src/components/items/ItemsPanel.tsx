@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import { Search, X, Package, RefreshCw, Download, BarChart3, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn, formatCurrencyVND, formatDateVN } from "@/lib/utils";
@@ -34,7 +34,18 @@ interface ItemLine {
   totalPrice: number;
 }
 
-function ItemDetailModal({ item, onClose }: { item: ItemRow; onClose: () => void }) {
+function itemsQuery(customer: string) {
+  return {
+    queryKey: ["items", customer],
+    queryFn: async () => {
+      const res = await fetch(`/api/items?${new URLSearchParams({ customer })}`);
+      if (!res.ok) throw new Error("Không tải được danh sách hàng hóa");
+      return (await res.json()) as { items: ItemRow[] };
+    },
+  };
+}
+
+function ItemDetailModal({ item, customer, onClose }: { item: ItemRow; customer: string; onClose: () => void }) {
   const { data, isLoading } = useQuery({
     queryKey: ["item-lines", item.itemKey],
     queryFn: async () => {
@@ -78,7 +89,7 @@ function ItemDetailModal({ item, onClose }: { item: ItemRow; onClose: () => void
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {(data?.lines ?? []).map((l) => (
+                {(data?.lines ?? []).filter((l) => normalizeVN(l.customerName).includes(normalizeVN(customer))).map((l) => (
                   <tr key={l.id}>
                     <td className="px-3 py-2 font-mono text-ink">{l.orderCode}</td>
                     <td className="px-3 py-2 text-ink">{l.customerName}</td>
@@ -125,26 +136,22 @@ export function ItemsPanel({ isAdmin }: { isAdmin: boolean }) {
     }
   }
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["items"],
-    queryFn: async () => {
-      const res = await fetch("/api/items");
-      if (!res.ok) throw new Error("Không tải được danh sách hàng hóa");
-      return (await res.json()) as { items: ItemRow[] };
-    },
-  });
+  // Lọc khách do server tính (SL/giá trị riêng của khách đó, giống file Excel) — chờ ngừng gõ mới gọi.
+  const [customer, setCustomer] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setCustomer(customerFilter.trim()), 300);
+    return () => clearTimeout(t);
+  }, [customerFilter]);
 
-  const filtered = useMemo(() => {
-    const items = data?.items ?? [];
-    const nCustomer = normalizeVN(customerFilter);
-    return items.filter(
-      (it) => itemMatches(it, search) && (!nCustomer || it.customers.some((c) => normalizeVN(c).includes(nCustomer)))
-    );
-  }, [data, search, customerFilter]);
+  const all = useQuery(itemsQuery("")); // danh sách gợi ý tên khách
+  const { data, isLoading, isPlaceholderData } = useQuery({ ...itemsQuery(customer), placeholderData: keepPreviousData });
+  const stale = isPlaceholderData || customer !== customerFilter.trim();
+
+  const filtered = useMemo(() => (data?.items ?? []).filter((it) => itemMatches(it, search)), [data, search]);
 
   const customerNames = useMemo(
-    () => Array.from(new Set((data?.items ?? []).flatMap((it) => it.customers))).sort((a, b) => a.localeCompare(b, "vi")),
-    [data]
+    () => Array.from(new Set((all.data?.items ?? []).flatMap((it) => it.customers))).sort((a, b) => a.localeCompare(b, "vi")),
+    [all.data]
   );
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -216,7 +223,7 @@ export function ItemsPanel({ isAdmin }: { isAdmin: boolean }) {
       ) : filtered.length === 0 ? (
         <p className="text-xs text-muted-foreground">Không có mã hàng nào khớp.</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-white/10">
+        <div className={cn("overflow-x-auto rounded-xl border border-white/10", stale && "opacity-50")}>
           <table className="w-full text-xs">
             <thead className="bg-white/[0.03] text-muted-foreground">
               <tr>
@@ -300,7 +307,7 @@ export function ItemsPanel({ isAdmin }: { isAdmin: boolean }) {
         </div>
       )}
 
-      {selected &&<ItemDetailModal item={selected} onClose={() => setSelected(null)} />}
+      {selected && <ItemDetailModal item={selected} customer={customer} onClose={() => setSelected(null)} />}
     </div>
   );
 }
