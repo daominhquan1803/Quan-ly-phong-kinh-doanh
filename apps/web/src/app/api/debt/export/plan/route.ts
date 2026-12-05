@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import { prisma, Prisma } from "@hoanggia/db";
 import { requireSession, scopeByOwner, UnauthorizedError } from "@/lib/rbac";
 import { remainingAmount, computeDebtStatus, overdueDays, monthWeekBuckets, countsAsOverdue, type DebtStatus } from "@/lib/debt-status";
+import { buildWeekPlan } from "@/lib/debt-plan-collection";
 import { embedLogo, addCompanyHeaderLines, NAVY, HEADER_FILL, THIN_BOX } from "@/lib/excel-brand";
 
 export const dynamic = "force-dynamic";
@@ -79,15 +80,35 @@ export async function GET(req: NextRequest) {
 
     const buckets: Bucket[] = monthWeekBuckets(year, month);
 
+    // Kế hoạch tuần dùng CHUNG luật với trang Công nợ (buildWeekPlan): trượt tháng trước vào tuần 1, chỉ phần còn lại, cuốn chiếu.
+    const planResult = buildWeekPlan(
+      buckets,
+      invoices.map((inv) => ({
+        id: inv.id,
+        originalAmount: Number(inv.originalAmount),
+        paidAmount: Number(inv.paidAmount),
+        expectedPaymentDate: inv.expectedPaymentDate,
+        dueDate: inv.dueDate,
+        allocations: allocByInvoice.get(inv.id) ?? [],
+      })),
+      now
+    );
+    const plannedByInvoice = new Map<string, number[]>();
+    planResult.forEach((w, i) => {
+      for (const l of w.lines) {
+        const arr = plannedByInvoice.get(l.id!) ?? [0, 0, 0, 0, 0];
+        arr[i] += l.amount;
+        plannedByInvoice.set(l.id!, arr);
+      }
+    });
+
     const rows = invoices.map((inv) => {
       const original = Number(inv.originalAmount);
       const paid = Number(inv.paidAmount);
       const remaining = remainingAmount(original, paid);
       const status = computeDebtStatus({ dueDate: inv.dueDate, originalAmount: original, paidAmount: paid });
       const days = overdueDays(inv.dueDate);
-      const weekPlanned: number[] = [0, 0, 0, 0, 0];
-      const plannedWeek = weekIndexOf(buckets, inv.expectedPaymentDate);
-      if (plannedWeek) weekPlanned[plannedWeek - 1] = original;
+      const weekPlanned = plannedByInvoice.get(inv.id) ?? [0, 0, 0, 0, 0];
       const weekCollected: number[] = [0, 0, 0, 0, 0];
       for (const a of allocByInvoice.get(inv.id) ?? []) {
         const w = weekIndexOf(buckets, a.paymentDate);
@@ -105,8 +126,6 @@ export async function GET(req: NextRequest) {
     let totalOriginal = 0;
     const byStatus = new Map<DebtStatus, { count: number; amount: number }>();
     const byEmployee = new Map<string, { totalDebt: number; overdueDebt: number; badDebt: number }>();
-    const weeklyPlanned = [0, 0, 0, 0, 0];
-    const weeklyCollected = [0, 0, 0, 0, 0];
     for (const r of rows) {
       totalOriginal += r.original;
       totalDebt += r.remaining;
@@ -122,10 +141,6 @@ export async function GET(req: NextRequest) {
       if (countsAsOverdue(r.status, r.inv.customerCode)) be.overdueDebt += r.remaining;
       if (r.status === "BAD_DEBT") be.badDebt += r.remaining;
       byEmployee.set(empName, be);
-      for (let i = 0; i < 5; i++) {
-        weeklyPlanned[i] += r.weekPlanned[i];
-        weeklyCollected[i] += r.weekCollected[i];
-      }
     }
     const overdueRate = totalDebt > 0 ? overdueDebt / totalDebt : 0;
     const badDebtRate = totalDebt > 0 ? badDebt / totalDebt : 0;
@@ -135,7 +150,7 @@ export async function GET(req: NextRequest) {
 
     // ===== Sheet 1: Tổng kết =====
     const summarySheet = workbook.addWorksheet("Tổng kết", { views: [{ showGridLines: false }] });
-    summarySheet.columns = [{ width: 4 }, { width: 28 }, { width: 20 }, { width: 20 }, { width: 20 }, { width: 20 }];
+    summarySheet.columns = [{ width: 4 }, { width: 28 }, { width: 20 }, { width: 20 }, { width: 20 }, { width: 20 }, { width: 20 }];
     await embedLogo(workbook, summarySheet);
     let r = addCompanyHeaderLines(summarySheet, 4, 2, 4);
     r++;
@@ -193,7 +208,7 @@ export async function GET(req: NextRequest) {
     summarySheet.getCell(r, 2).font = { bold: true, size: 12 };
     r++;
     const weekHeaderRow = r;
-    ["Tuần", "Kế hoạch", "Đã thu", "% đạt"].forEach((h, i) => {
+    ["Tuần", "Kế hoạch", "Đã thu", "% đạt", "Về sớm", "Ngoài kế hoạch"].forEach((h, i) => {
       const c = summarySheet.getCell(weekHeaderRow, 2 + i);
       c.value = h;
       c.font = { bold: true };
@@ -203,13 +218,13 @@ export async function GET(req: NextRequest) {
     r++;
     for (let i = 0; i < buckets.length; i++) {
       summarySheet.getCell(r, 2).value = `Tuần ${i + 1} (${buckets[i].start.toLocaleDateString("vi-VN")}–${buckets[i].end.toLocaleDateString("vi-VN")})`;
-      summarySheet.getCell(r, 3).value = weeklyPlanned[i];
-      summarySheet.getCell(r, 3).numFmt = CURRENCY_FMT;
-      summarySheet.getCell(r, 4).value = weeklyCollected[i];
-      summarySheet.getCell(r, 4).numFmt = CURRENCY_FMT;
-      summarySheet.getCell(r, 5).value = weeklyPlanned[i] > 0 ? weeklyCollected[i] / weeklyPlanned[i] : null;
-      summarySheet.getCell(r, 5).numFmt = "0.0%";
-      for (let c = 2; c <= 5; c++) summarySheet.getCell(r, c).border = THIN_BOX;
+      const w = planResult[i];
+      const cells = [w.planned, w.collected, w.planned > 0 ? w.collected / w.planned : null, w.early, w.outsidePlan];
+      cells.forEach((v, c) => {
+        summarySheet.getCell(r, 3 + c).value = v;
+        summarySheet.getCell(r, 3 + c).numFmt = c === 2 ? "0.0%" : CURRENCY_FMT;
+      });
+      for (let c = 2; c <= 7; c++) summarySheet.getCell(r, c).border = THIN_BOX;
       r++;
     }
     r++;
