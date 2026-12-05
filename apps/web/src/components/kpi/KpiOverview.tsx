@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ux/states";
 import { cn, formatCurrencyVND, formatDateVN } from "@/lib/utils";
+import { KpiLockBar } from "@/components/kpi/KpiLockBar";
 import { Pencil, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 
 interface KpiRow {
@@ -83,7 +84,7 @@ function numOrDash(n: number | null): string {
   return n != null ? String(n) : "—";
 }
 
-export function KpiOverview({ isAdmin }: { isAdmin: boolean }) {
+export function KpiOverview({ isAdmin, isSystem }: { isAdmin: boolean; isSystem: boolean }) {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -126,6 +127,7 @@ export function KpiOverview({ isAdmin }: { isAdmin: boolean }) {
           ))}
         </select>
       </div>
+      <KpiLockBar key={`${year}-${month}`} year={year} month={month} isSystem={isSystem} />
 
       <div className="glass-card border border-white/10 overflow-hidden shadow-[0_4px_24px_rgba(0,0,0,0.3)]">
         <div className="overflow-x-auto">

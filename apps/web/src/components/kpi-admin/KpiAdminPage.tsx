@@ -6,6 +6,7 @@ import { toast } from "@/components/ux/toast";
 import { Skeleton } from "@/components/ux/states";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn, formatDateVN } from "@/lib/utils";
+import { KpiLockBar } from "@/components/kpi/KpiLockBar";
 
 const DELAY_CATEGORIES: Record<string, string> = {
   SAN_XUAT: "Sản xuất",
@@ -110,6 +111,7 @@ export function KpiAdminPage({ isAdmin, canEdit, isSystem, canRate }: { isAdmin:
         <input type="month" className={input} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
         {isAdmin && <AdminPicker month={month} adminId={adminId} onChange={setAdminId} />}
       </div>
+      {isAdmin && <KpiLockBar key={month} year={Number(month.slice(0, 4))} month={Number(month.slice(5, 7))} isSystem={isSystem} />}
       {canRate && <RatingPanel month={month} />}
       {isAdmin && <AdminKpiView month={month} adminId={adminId} canEdit={canEdit} isSystem={isSystem} />}
     </div>

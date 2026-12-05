@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { isSystemAdmin } from "@/lib/rbac";
 import { KpiOverview } from "@/components/kpi/KpiOverview";
 import { TripPendingBanner } from "@/components/business-trips/TripPendingBanner";
 import { Award } from "lucide-react";
@@ -23,7 +24,7 @@ export default async function KpiPage() {
         </div>
       </div>
       <TripPendingBanner />
-      <KpiOverview isAdmin={isAdmin} />
+      <KpiOverview isAdmin={isAdmin} isSystem={isSystemAdmin(session)} />
     </div>
   );
 }
