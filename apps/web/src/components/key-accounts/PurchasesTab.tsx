@@ -14,12 +14,18 @@ type Data = {
   aliases: { accountKey: string; accountName: string; accountCode: string | null }[];
 };
 
+const PAGE_SIZE = 15;
+
 export function PurchasesTab({ id, info }: { id: string; info: Info }) {
   const url = `/api/key-accounts/${id}/purchases`;
   const [open, setOpen] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
   const send = useSend(["key-purchases", "key-goals", "key-accounts", "key-info"]);
   const { data } = useQuery({ queryKey: ["key-purchases", id], queryFn: () => getJson<Data>(url) });
   if (!data) return <p className="text-sm text-muted-foreground">Đang tải...</p>;
+  const totalPages = Math.max(1, Math.ceil(data.items.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paged = data.items.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   // 3 tháng đã trọn gần nhất và 3 tháng trước đó (bỏ tháng hiện tại)
   const recent = data.months.slice(-4, -1);
   const prior = data.months.slice(-7, -4);
@@ -44,21 +50,33 @@ export function PurchasesTab({ id, info }: { id: string; info: Info }) {
         <table className="w-full text-sm text-ink">
           <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mặt hàng</th><th>ĐVT</th><th className="text-right">SL 3 tháng trước đó</th><th className="text-right">SL 3 tháng gần nhất</th><th className="text-right">Giá trị 12 tháng</th><th className="text-right">Đặt cuối</th></tr></thead>
           <tbody>
-            {data.items.map((i) => (
+            {paged.map((i) => {
+              const before = sum(i.monthly, prior);
+              const after = sum(i.monthly, recent);
+              const trend = after < before ? "text-alert" : after > before ? "text-emerald-400" : "";
+              return (
               <Fragment key={i.key}>
                 <tr className="border-t border-gray-200/20">
                   <td className="py-2"><button className="text-left" onClick={() => setOpen(open === i.key ? null : i.key)}>{i.name}{i.codes.length > 1 && <span className="ml-1 text-xs text-amber-400">({i.codes.length} mã)</span>}</button></td>
-                  <td>{i.unit ?? "—"}</td><td className="text-right">{qty(sum(i.monthly, prior))}</td><td className="text-right">{qty(sum(i.monthly, recent))}</td>
+                  <td>{i.unit ?? "—"}</td><td className="text-right">{qty(before)}</td><td className={`text-right font-semibold ${trend}`}>{qty(after)}</td>
                   <td className="text-right">{formatCurrencyVND(i.value12)}</td><td className="text-right">{formatDateVN(i.lastOrderAt)}</td>
                 </tr>
                 {open === i.key && i.codes.map((c) => (
                   <tr key={c.code ?? ""} className="text-xs text-muted-foreground"><td className="py-1 pl-4">{c.code ?? "(không mã)"}</td><td></td><td colSpan={3} className="text-right">Tổng đã đặt {qty(c.quantity)}</td><td className="text-right">{formatDateVN(c.lastOrderAt)}</td></tr>
                 ))}
               </Fragment>
-            ))}
+              );
+            })}
           </tbody>
         </table>
         {data.items.length === 0 && <p className="py-3 text-sm text-muted-foreground">Chưa có đơn nào.</p>}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-end gap-3 pt-3 text-sm text-ink">
+            <span className="text-muted-foreground">{data.items.length} mặt hàng · Trang {currentPage}/{totalPages}</span>
+            <button className="rounded border border-gray-200/30 px-3 py-1 disabled:opacity-40" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Trước</button>
+            <button className="rounded border border-gray-200/30 px-3 py-1 disabled:opacity-40" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Sau</button>
+          </div>
+        )}
       </div>
       {(data.unmatched.length > 0 || data.aliases.length > 0) && (
         <div className="space-y-1 rounded-xl border border-gray-200/30 p-3 text-sm text-ink">
