@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
-import { Search, X, Package } from "lucide-react";
-import { formatCurrencyVND, formatDateVN } from "@/lib/utils";
+import { Search, X, Package, RefreshCw, Download, BarChart3, ChevronLeft, ChevronRight } from "lucide-react";
+import { cn, formatCurrencyVND, formatDateVN } from "@/lib/utils";
 import { normalizeVN } from "@/lib/text-normalize";
+import { itemMatches } from "@/lib/item-match";
+
+const PAGE_SIZE = 20;
 
 interface ItemRow {
   itemKey: string;
@@ -96,10 +99,31 @@ function ItemDetailModal({ item, onClose }: { item: ItemRow; onClose: () => void
 }
 
 /** Danh sách mã hàng gộp từ đơn hàng (đồng bộ sẵn từ AMIS) — lọc theo mã/tên hàng và khách hàng. */
-export function ItemsPanel() {
+export function ItemsPanel({ isAdmin }: { isAdmin: boolean }) {
   const [search, setSearch] = useState("");
   const [customerFilter, setCustomerFilter] = useState("");
   const [selected, setSelected] = useState<ItemRow | null>(null);
+  const [page, setPage] = useState(1);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const queryClient = useQueryClient();
+
+  // Cùng luồng đồng bộ AMIS của trang Đơn hàng — chạy cả đơn hàng lẫn tồn kho.
+  async function handleSync() {
+    setSyncing(true);
+    setSyncMessage(null);
+    try {
+      const res = await fetch("/api/orders/sync", { method: "POST" });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Đồng bộ thất bại");
+      await queryClient.invalidateQueries({ queryKey: ["items"] });
+      setSyncMessage({ ok: true, text: json.message ?? "Đã đồng bộ AMIS." });
+    } catch (e) {
+      setSyncMessage({ ok: false, text: e instanceof Error ? e.message : "Có lỗi xảy ra" });
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   const { data, isLoading } = useQuery({
     queryKey: ["items"],
@@ -112,15 +136,21 @@ export function ItemsPanel() {
 
   const filtered = useMemo(() => {
     const items = data?.items ?? [];
-    const nSearch = normalizeVN(search);
     const nCustomer = normalizeVN(customerFilter);
-    return items.filter((it) => {
-      const matchSearch =
-        !nSearch || normalizeVN(it.itemCode ?? "").includes(nSearch) || normalizeVN(it.itemName).includes(nSearch);
-      const matchCustomer = !nCustomer || it.customers.some((c) => normalizeVN(c).includes(nCustomer));
-      return matchSearch && matchCustomer;
-    });
+    return items.filter(
+      (it) => itemMatches(it, search) && (!nCustomer || it.customers.some((c) => normalizeVN(c).includes(nCustomer)))
+    );
   }, [data, search, customerFilter]);
+
+  const customerNames = useMemo(
+    () => Array.from(new Set((data?.items ?? []).flatMap((it) => it.customers))).sort((a, b) => a.localeCompare(b, "vi")),
+    [data]
+  );
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paged = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const exportHref = `/api/items/export?${new URLSearchParams({ q: search, customer: customerFilter })}`;
 
   return (
     <div className="space-y-4">
@@ -129,7 +159,10 @@ export function ItemsPanel() {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Tìm theo mã hàng hoặc tên hàng..."
             className="input pl-9"
           />
@@ -138,12 +171,45 @@ export function ItemsPanel() {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             value={customerFilter}
-            onChange={(e) => setCustomerFilter(e.target.value)}
-            placeholder="Tìm theo tên khách hàng..."
+            onChange={(e) => {
+              setCustomerFilter(e.target.value);
+              setPage(1);
+            }}
+            list="item-customers"
+            placeholder="Chọn hoặc gõ tên khách hàng..."
             className="input pl-9"
           />
+          <datalist id="item-customers">
+            {customerNames.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
         </div>
+        {isAdmin && (
+          <button
+            onClick={handleSync}
+            disabled={syncing}
+            className="flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-amber-foreground hover:bg-amber-400 disabled:opacity-50"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} />
+            {syncing ? "Đang đồng bộ..." : "Đồng bộ AMIS"}
+          </button>
+        )}
+        <a
+          href={exportHref}
+          title="Xuất theo bộ lọc đang chọn (mã/tên hàng, khách hàng)"
+          className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 px-4 py-2 text-xs font-medium text-ink hover:bg-white/[0.06]"
+        >
+          <Download className="h-3.5 w-3.5" />
+          {customerFilter.trim() ? "Tải Excel theo khách" : "Tải Excel tồn kho"}
+        </a>
       </div>
+
+      {syncMessage && (
+        <p role="status" className={cn("text-xs", syncMessage.ok ? "text-muted-foreground" : "text-alert")}>
+          {syncMessage.text}
+        </p>
+      )}
 
       {isLoading ? (
         <p className="text-xs text-muted-foreground">Đang tải...</p>
@@ -164,31 +230,37 @@ export function ItemsPanel() {
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {filtered.map((it) => (
+              {paged.map((it) => (
                 <tr
                   key={it.itemKey}
                   onClick={() => setSelected(it)}
                   className="cursor-pointer hover:bg-white/[0.04]"
                 >
-                  <td className="px-3 py-2 font-mono text-ink">
+                  <td className="whitespace-nowrap px-3 py-2 font-mono text-ink">
                     {it.itemCode ?? "—"}
                     <a
                       href={`/reports?tab=sales&by=item&q=${encodeURIComponent(it.itemCode ?? it.itemName)}`}
                       onClick={(e) => e.stopPropagation()}
-                      className="mt-0.5 block font-sans text-[11px] text-info-500 hover:underline"
+                      className="ml-2 inline-block align-middle text-info-500 hover:opacity-70"
                       title="Xem doanh số đơn hàng và đi hàng theo tháng của mã hàng này"
+                      aria-label="Xem doanh số"
                     >
-                      Xem doanh số
+                      <BarChart3 className="h-3.5 w-3.5" />
                     </a>
                   </td>
                   <td className="px-3 py-2 text-ink">
                     <span className="flex items-center gap-1.5">
                       <Package className="h-3 w-3 shrink-0 text-muted-foreground" />
-                      {it.itemName}
+                      <span className="block max-w-[22rem] truncate" title={it.itemName}>
+                        {it.itemName}
+                      </span>
                     </span>
                   </td>
                   <td className="px-3 py-2 text-muted-foreground">
-                    {it.customers.length <= 2 ? it.customers.join(", ") : `${it.customers.slice(0, 2).join(", ")} +${it.customers.length - 2}`}
+                    <span className="flex items-center gap-1" title={it.customers.join("\n")}>
+                      <span className="block max-w-[16rem] truncate">{it.customers[0]}</span>
+                      {it.customers.length > 1 && <span className="shrink-0">+{it.customers.length - 1}</span>}
+                    </span>
                   </td>
                   <td className="px-3 py-2 text-right text-ink">{it.totalQuantity}</td>
                   <td className="px-3 py-2 text-right font-mono text-ink">{formatCurrencyVND(it.totalValue)}</td>
@@ -201,7 +273,34 @@ export function ItemsPanel() {
         </div>
       )}
 
-      {selected && <ItemDetailModal item={selected} onClose={() => setSelected(null)} />}
+      {filtered.length > 0 && (
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <span>
+            {(currentPage - 1) * PAGE_SIZE + 1}–{(currentPage - 1) * PAGE_SIZE + paged.length} / {filtered.length} mã hàng
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setPage(currentPage - 1)}
+              disabled={currentPage <= 1}
+              className="flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 hover:text-ink disabled:opacity-40"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" /> Trước
+            </button>
+            <span className="font-mono">
+              {currentPage} / {totalPages}
+            </span>
+            <button
+              onClick={() => setPage(currentPage + 1)}
+              disabled={currentPage >= totalPages}
+              className="flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 hover:text-ink disabled:opacity-40"
+            >
+              Sau <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {selected &&<ItemDetailModal item={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 }
