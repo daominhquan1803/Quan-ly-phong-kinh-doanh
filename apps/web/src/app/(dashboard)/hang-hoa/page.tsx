@@ -1,7 +1,9 @@
+import { auth } from "@/lib/auth";
 import { ItemsPanel } from "@/components/items/ItemsPanel";
 import { Package } from "lucide-react";
 
-export default function ItemsPage() {
+export default async function ItemsPage() {
+  const session = await auth();
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
@@ -17,7 +19,7 @@ export default function ItemsPage() {
           </div>
         </div>
       </div>
-      <ItemsPanel />
+      <ItemsPanel isAdmin={session?.user?.role === "ADMIN"} />
     </div>
   );
 }
