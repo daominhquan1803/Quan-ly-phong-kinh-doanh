@@ -106,7 +106,7 @@ export async function buildKpiWorkbook(args: { year: number; month: number; data
       ["Tỷ lệ nợ quá hạn / tổng công nợ (*)", "< 15%", s.debtOverduePct == null ? "—" : s.debtOverduePct / 100, "", 10, s.scoreDebtOverdue, "0.0%"],
       ["Tỷ lệ thu hồi công nợ (*)", 1, s.debtCollectionRatePct == null ? "—" : s.debtCollectionRatePct / 100, "", 10, s.scoreDebtCollection, "0.0%"],
       ["Thái độ và kỷ luật", "0 vi phạm", `${s.violationCount} vi phạm`, "", 2, s.scoreAttitude, "General"],
-      ["Điểm tuần (kế hoạch làm việc)", "4 tuần × 2đ", s.scoreWeek, "", 8, s.scoreWeek, "General"],
+      ["Điểm tuần (kế hoạch làm việc)", "Các tuần × 2đ, quy về 8đ", s.scoreWeek, "", 8, s.scoreWeek, "General"],
     ];
     let first = 0, last = 0;
     items.forEach(([label, plan, actual, rate, max, score, f], i) => {
