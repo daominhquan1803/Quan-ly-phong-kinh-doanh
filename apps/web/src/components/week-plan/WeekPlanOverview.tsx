@@ -88,16 +88,19 @@ function addDays(d: Date, n: number): Date {
 function getMonthWeekRanges(year: number, month: number) {
   const monthStart = new Date(year, month - 1, 1);
   const monthEnd = new Date(year, month, 0);
-  const m1 = firstMondayOnOrAfter(monthStart);
-  const m2 = addDays(m1, 7);
-  const m3 = addDays(m1, 14);
-  const m4 = addDays(m1, 21);
-  return [
-    { weekIndex: 1 as const, start: monthStart, end: addDays(m2, -1) },
-    { weekIndex: 2 as const, start: m2, end: addDays(m3, -1) },
-    { weekIndex: 3 as const, start: m3, end: addDays(m4, -1) },
-    { weekIndex: 4 as const, start: m4, end: monthEnd },
-  ];
+  // PHẢI khớp getMonthWeekRanges ở lib/week-plan.ts (file đó import prisma nên client không dùng được).
+  const DAY = 86400000;
+  const firstMon = firstMondayOnOrAfter(monthStart);
+  const stubDays = Math.round((firstMon.getTime() - monthStart.getTime()) / DAY);
+  const starts: Date[] = [monthStart];
+  for (let m = stubDays >= 4 ? firstMon : addDays(firstMon, 7); m <= monthEnd; m = addDays(m, 7)) starts.push(m);
+  const tailDays = Math.round((monthEnd.getTime() - starts[starts.length - 1].getTime()) / DAY) + 1;
+  if (tailDays < 4 && starts.length > 1) starts.pop();
+  return starts.map((start, i) => ({
+    weekIndex: i + 1,
+    start,
+    end: i + 1 < starts.length ? addDays(starts[i + 1], -1) : monthEnd,
+  }));
 }
 function findMonthWeek(d: Date) {
   const year = d.getFullYear();
@@ -112,19 +115,11 @@ function startOfCurrentMonthWeek(d: Date): Date {
 }
 function adjacentWeekStart(weekStart: Date, direction: 1 | -1): Date {
   const { year, month, weekIndex } = findMonthWeek(weekStart);
-  let targetIndex = weekIndex + direction;
-  let targetYear = year;
-  let targetMonth = month;
-  if (targetIndex < 1) {
-    targetIndex = 4;
-    targetMonth -= 1;
-    if (targetMonth < 1) { targetMonth = 12; targetYear -= 1; }
-  } else if (targetIndex > 4) {
-    targetIndex = 1;
-    targetMonth += 1;
-    if (targetMonth > 12) { targetMonth = 1; targetYear += 1; }
-  }
-  return getMonthWeekRanges(targetYear, targetMonth)[targetIndex - 1].start;
+  const cur = getMonthWeekRanges(year, month);
+  const targetIndex = weekIndex + direction;
+  if (targetIndex >= 1 && targetIndex <= cur.length) return cur[targetIndex - 1].start;
+  const other = getMonthWeekRanges(year, month + direction);
+  return direction < 0 ? other[other.length - 1].start : other[0].start;
 }
 function fmtDM(d: Date): string {
   return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -561,7 +556,7 @@ function ProgressReport({
       </div>
       <p className="text-xs text-muted2 mb-4">
         Điểm từng mục = tỉ lệ hoàn thành × trọng số. Tổng điểm tuần quy về Điểm tuần 0/1/2 (80-100 → Đạt, 60-79 → Cần
-        cố gắng, dưới 60 → Không hoàn thành) — cộng dồn 4 tuần vào KPI tháng.
+        cố gắng, dưới 60 → Không hoàn thành) — cộng dồn các tuần vào KPI tháng (tối đa 8đ; tháng 5 tuần quy về thang 4 tuần).
       </p>
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Đang tải...</p>

@@ -333,7 +333,9 @@ export async function getAdminKpi(year: number, month: number, adminId: string, 
   const complaints = evalComplaints(d.complaints, now, true);
   const adminCorrections = corrections.filter((c) => !c.cause || c.cause === "ADMIN").length;
   const avgRating = ratings.length ? ratings.reduce((s, r) => s + r.score, 0) / ratings.length : null;
-  const weekPoints = weeks.reduce((s, w) => s + w.weekPoint, 0);
+  const weekPointsRaw = weeks.reduce((s, w) => s + w.weekPoint, 0);
+  // Tháng 5 tuần: quy về thang 4 tuần (tối đa 8đ).
+  const weekPoints = weeks.length > 4 ? Math.round(((weekPointsRaw * 4) / weeks.length) * 10) / 10 : weekPointsRaw;
   const docsPct = manual?.documentsPct != null ? Number(manual.documentsPct) : null;
   const attitude = manual?.attitudeScore != null ? Number(manual.attitudeScore) : null;
 
@@ -348,7 +350,7 @@ export async function getAdminKpi(year: number, month: number, adminId: string, 
     { key: "documents", label: "Hồ sơ PO / hợp đồng / mẫu in đầy đủ (chấm tay)", detail: docsPct === null ? "Chưa chấm" : `${docsPct}% hồ sơ đạt`, score: docsPct === null ? 0 : Math.round((docsPct / 100) * 5 * 10) / 10, max: 5, manual: true },
     { key: "satisfaction", label: "NVKD chấm mức hài lòng (1–5)", detail: avgRating === null ? `Chưa có NVKD chấm (0/${salesCount})` : `TB ${avgRating.toFixed(1)}/5 · ${ratings.length}/${salesCount} NVKD`, score: avgRating === null ? 0 : Math.round((avgRating / 5) * 5 * 10) / 10, max: 5 },
     { key: "attitude", label: "Thái độ, kỷ luật, việc được giao thêm (chấm tay)", detail: attitude === null ? "Chưa chấm" : `${attitude}/5`, score: attitude === null ? 0 : Math.max(0, Math.min(5, attitude)), max: 5, manual: true },
-    { key: "weeks", label: "Điểm tuần (4 tuần × tối đa 2)", detail: weeks.map((w) => `T${w.weekIndex}: ${w.started ? w.weekPoint : "—"}`).join(" · "), score: weekPoints, max: 8 },
+    { key: "weeks", label: "Điểm tuần (mỗi tuần tối đa 2, quy về 8đ)", detail: weeks.map((w) => `T${w.weekIndex}: ${w.started ? w.weekPoint : "—"}`).join(" · "), score: weekPoints, max: 8 },
   ];
   const total = Math.round(items.reduce((s, i) => s + i.score, 0) * 10) / 10;
 

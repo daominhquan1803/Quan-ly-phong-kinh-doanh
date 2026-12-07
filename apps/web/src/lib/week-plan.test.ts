@@ -30,15 +30,34 @@ describe("getMonthWeekRanges", () => {
     ]);
   });
 
-  it("luôn đúng 4 tuần, phủ kín trọn tháng, không trùng/hở ngày nào", () => {
+  it("tháng 12/2026 (1/12 là thứ Ba) — 5 tuần: 1-6, 7-13, 14-20, 21-27, 28-31/12", () => {
+    const ranges = getMonthWeekRanges(2026, 12);
+    expect(ranges.map((r) => [fmt(r.start), fmt(r.end)])).toEqual([
+      ["01/12/2026", "06/12/2026"],
+      ["07/12/2026", "13/12/2026"],
+      ["14/12/2026", "20/12/2026"],
+      ["21/12/2026", "27/12/2026"],
+      ["28/12/2026", "31/12/2026"],
+    ]);
+  });
+
+  it("đoạn cuối tháng < 4 ngày thì gộp vào tuần trước (T9/2026: 28-30/9 gộp vào 21-30/9)", () => {
+    const ranges = getMonthWeekRanges(2026, 9);
+    expect(ranges).toHaveLength(4);
+    expect(fmt(ranges[3].start)).toBe("21/09/2026");
+    expect(fmt(ranges[3].end)).toBe("30/09/2026");
+  });
+
+  it("luôn 4-5 tuần, phủ kín trọn tháng, không trùng/hở ngày nào", () => {
     for (let month = 1; month <= 12; month++) {
       const ranges = getMonthWeekRanges(2026, month);
-      expect(ranges).toHaveLength(4);
+      expect(ranges.length).toBeGreaterThanOrEqual(4);
+      expect(ranges.length).toBeLessThanOrEqual(5);
       expect(ranges[0].start.getDate()).toBe(1);
       const daysInMonth = new Date(2026, month, 0).getDate();
-      expect(ranges[3].end.getDate()).toBe(daysInMonth);
+      expect(ranges[ranges.length - 1].end.getDate()).toBe(daysInMonth);
       // Liên tục: end tuần N + 1 ngày = start tuần N+1.
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < ranges.length - 1; i++) {
         const next = new Date(ranges[i].end);
         next.setDate(next.getDate() + 1);
         expect(next.getTime()).toBe(ranges[i + 1].start.getTime());
@@ -82,16 +101,17 @@ describe("weekRange", () => {
 });
 
 describe("adjacentWeekStart — nhảy tháng ở 2 đầu", () => {
-  it("Tuần 1 lùi 1 = Tuần 4 tháng trước", () => {
+  it("Tuần 1 lùi 1 = tuần cuối tháng trước (T7/2026 có 5 tuần: 27-31/7)", () => {
     const prev = adjacentWeekStart(d(2026, 8, 1), -1);
-    expect(fmt(prev)).toBe(fmt(getMonthWeekRanges(2026, 7)[3].start));
+    const jul = getMonthWeekRanges(2026, 7);
+    expect(fmt(prev)).toBe(fmt(jul[jul.length - 1].start));
   });
-  it("Tuần 4 tiến 1 = Tuần 1 tháng sau", () => {
+  it("Tuần cuối tiến 1 = Tuần 1 tháng sau", () => {
     const next = adjacentWeekStart(d(2026, 8, 24), 1);
     expect(fmt(next)).toBe(fmt(getMonthWeekRanges(2026, 9)[0].start));
   });
   it("nhảy qua năm mới (tháng 12 → tháng 1 năm sau)", () => {
-    const next = adjacentWeekStart(getMonthWeekRanges(2026, 12)[3].start, 1);
+    const next = adjacentWeekStart(getMonthWeekRanges(2026, 12)[4].start, 1);
     expect(fmt(next)).toBe(fmt(getMonthWeekRanges(2027, 1)[0].start));
   });
 });
@@ -104,22 +124,22 @@ describe("formatWeekLabel", () => {
 });
 
 describe("weekEntryLockAt — khoá nhập liệu sau hết thứ Hai tuần kế tiếp", () => {
-  // Tháng 9/2026: T1 = 1-13/9, T2 = 14-20/9, T3 = 21-27/9, T4 = 28-30/9.
+  // Tháng 9/2026 (1/9 là thứ Ba): T1 = 1-6/9, T2 = 7-13/9, T3 = 14-20/9, T4 = 21-30/9.
   it("Tuần 1-3: khoá từ đầu ngày Thứ Ba sau (hết thứ Hai của tuần kế tiếp)", () => {
-    expect(fmt(weekEntryLockAt(d(2026, 9, 1)))).toBe("15/09/2026");
+    expect(fmt(weekEntryLockAt(d(2026, 9, 1)))).toBe("08/09/2026");
+    expect(fmt(weekEntryLockAt(d(2026, 9, 7)))).toBe("15/09/2026");
     expect(fmt(weekEntryLockAt(d(2026, 9, 14)))).toBe("22/09/2026");
-    expect(fmt(weekEntryLockAt(d(2026, 9, 21)))).toBe("29/09/2026");
   });
 
   it("Tuần 4: tuần kế tiếp là Tuần 1 tháng sau — hạn hết thứ Hai đầu tiên của tháng sau", () => {
     // Tháng 10/2026 bắt đầu thứ Năm 1/10 -> thứ Hai đầu tiên = 5/10 -> khoá từ 6/10.
-    expect(fmt(weekEntryLockAt(d(2026, 9, 28)))).toBe("06/10/2026");
+    expect(fmt(weekEntryLockAt(d(2026, 9, 21)))).toBe("06/10/2026");
   });
 
   it("isWeekEntryLocked: còn mở đến hết thứ Hai, khoá từ 0h thứ Ba", () => {
     const week1 = d(2026, 9, 1);
-    expect(isWeekEntryLocked(week1, new Date(2026, 8, 14, 23, 59, 59))).toBe(false);
-    expect(isWeekEntryLocked(week1, new Date(2026, 8, 15, 0, 0, 0))).toBe(true);
+    expect(isWeekEntryLocked(week1, new Date(2026, 8, 7, 23, 59, 59))).toBe(false);
+    expect(isWeekEntryLocked(week1, new Date(2026, 8, 8, 0, 0, 0))).toBe(true);
   });
 });
 

@@ -141,7 +141,7 @@ export function KpiOverview({ isAdmin, isSystem }: { isAdmin: boolean; isSystem:
                 <th colSpan={3} className="text-center font-medium px-3 py-2 border-l border-white/5" title="Trọng số mặc định 10 — không còn trừ điểm hàng lỗi">CSKH / Đi gặp KH</th>
                 <th colSpan={4} className="text-center font-medium px-3 py-2 border-l border-white/5">Công nợ (20đ)</th>
                 <th colSpan={2} className="text-center font-medium px-3 py-2 border-l border-white/5" title="max(2 − số lần vi phạm, 0)">Thái độ (2đ)</th>
-                <th rowSpan={2} className="text-right font-medium px-3 py-3 border-l border-white/5 align-bottom" title="Tổng điểm 0/1/2 của 4 tuần trong tháng, từ Kế hoạch làm việc tuần">Điểm tuần (8đ)</th>
+                <th rowSpan={2} className="text-right font-medium px-3 py-3 border-l border-white/5 align-bottom" title="Tổng điểm 0/1/2 của các tuần trong tháng (tháng 5 tuần quy về thang 4 tuần), từ Kế hoạch làm việc tuần">Điểm tuần (8đ)</th>
                 <th rowSpan={2} className="text-right font-medium px-3 py-3 border-l border-white/5 align-bottom" title="Trừ 2đ mỗi biên bản hàng lỗi NVKD chịu trách nhiệm trong tháng, tối đa 10đ">Hàng lỗi</th>
                 <th colSpan={3} className="text-center font-medium px-3 py-2 border-l border-white/5 text-amber-300">Tổng hợp</th>
                 {isAdmin && <th rowSpan={2} className="px-3 py-3 align-bottom border-l border-white/5"></th>}
