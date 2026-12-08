@@ -240,6 +240,10 @@ export function weekGradeFromTotalPoints(totalPoints: number): 0 | 1 | 2 {
 
 // ---------- Danh sách nhân viên áp dụng (cùng quy ước với Kế hoạch kinh doanh/KPI) ----------
 
+// Đơn mẫu được đồng bộ với giá trị 0. Chỉ lọc từ tuần 07/12/2026 để điểm tuần cũ không đổi (anh Quân chốt 08/12/2026).
+const SAMPLE_FILTER_FROM = new Date("2026-12-07T00:00:00+07:00");
+export const realOrderWhere = (weekStart: Date) => (weekStart >= SAMPLE_FILTER_FROM ? { totalValue: { gt: 0 } } : {});
+
 export async function getEligibleEmployees() {
   return prisma.user.findMany({
     where: { active: true, amisEmployeeCode: { not: null }, includeInSalesStats: true },
@@ -344,7 +348,7 @@ async function computeAutoMetrics(
   // hoặc lần mua gần nhất cách đây >= 1 năm. Nên bước 2 đối chiếu lịch sử KHÔNG lọc theo
   // salesEmployeeId, lấy trên toàn bộ Order (đúng dữ liệu đã đồng bộ từ AMIS CRM).
   const weekOrders = await prisma.order.findMany({
-    where: { orderDate: { gte: start, lt: end }, salesEmployeeId: { in: employeeIds } },
+    where: { orderDate: { gte: start, lt: end }, salesEmployeeId: { in: employeeIds }, ...realOrderWhere(start) },
     select: { salesEmployeeId: true, customerName: true },
   });
   const pairsByEmployee = new Map<string, Set<string>>();
@@ -359,7 +363,7 @@ async function computeAutoMetrics(
   if (allWeekCustomerNames.size > 0) {
     const priorOrders = await prisma.order.groupBy({
       by: ["customerName"],
-      where: { customerName: { in: Array.from(allWeekCustomerNames) }, orderDate: { lt: start } },
+      where: { customerName: { in: Array.from(allWeekCustomerNames) }, orderDate: { lt: start }, ...realOrderWhere(start) },
       _max: { orderDate: true },
     });
     for (const p of priorOrders) {
@@ -502,7 +506,7 @@ export async function lastPurchaseByName(names: string[], before: Date): Promise
   const out = new Map<string, { date: Date; customerName: string }>();
   if (names.length === 0) return out;
   const [orders, invoices, amisHistory] = await Promise.all([
-    prisma.order.groupBy({ by: ["customerName"], where: { orderDate: { lt: before } }, _max: { orderDate: true } }),
+    prisma.order.groupBy({ by: ["customerName"], where: { orderDate: { lt: before }, ...realOrderWhere(before) }, _max: { orderDate: true } }),
     prisma.debtInvoice.groupBy({ by: ["customerName"], where: { invoiceDate: { lt: before } }, _max: { invoiceDate: true } }),
     // Lịch sử mua trên AMIS CRM (cả trước 01/04/2026) — chỉ có ngày gần nhất, nên chỉ dùng được khi nó trước `before`.
     prisma.customerPurchaseHistory.findMany({ where: { lastOrderAt: { lt: before } }, select: { accountName: true, lastOrderAt: true } }),
@@ -789,7 +793,7 @@ export async function getWeekPlanMetricDetail(
 
   if (metric === "NEW_CUSTOMER_SALE") {
     const orders = await prisma.order.findMany({
-      where: { orderDate: { gte: start, lt: end }, salesEmployeeId: employeeId },
+      where: { orderDate: { gte: start, lt: end }, salesEmployeeId: employeeId, ...realOrderWhere(start) },
       select: { customerName: true, orderDate: true, totalValue: true },
       orderBy: { orderDate: "asc" },
     });
@@ -804,7 +808,7 @@ export async function getWeekPlanMetricDetail(
     const prior = names.length
       ? await prisma.order.groupBy({
           by: ["customerName"],
-          where: { customerName: { in: names }, orderDate: { lt: start } },
+          where: { customerName: { in: names }, orderDate: { lt: start }, ...realOrderWhere(start) },
           _max: { orderDate: true },
         })
       : [];
