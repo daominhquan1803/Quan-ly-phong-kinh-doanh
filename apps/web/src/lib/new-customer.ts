@@ -5,6 +5,13 @@ export const WINDOW_DAYS = 60;
 export const DAY = 86_400_000;
 export const dueFrom = (contactedAt: Date) => new Date(contactedAt.getTime() + WINDOW_DAYS * DAY);
 export const nameKeyOf = (name: string) => normalizeVN(name).trim().replace(/\s+/g, " ");
+/** Tên riêng của công ty: bỏ "Công ty/Cty", loại hình, "Việt Nam", dấu câu. Chỉ dùng để so bằng nhau, không so "chứa". */
+export const companyKey = (name: string) =>
+  nameKeyOf(name)
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\b(cong ty|cty|trach nhiem huu han|tnhh|co phan|cp|mot thanh vien|mtv|viet nam|vietnam)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim() || nameKeyOf(name);
 
 export const LOST_REASONS = {
   PRICE: "Giá",
@@ -46,7 +53,7 @@ export function matchFirstOrder(c: { nameKey: string; contactedAt: Date; orderId
     orders
       .filter((o) => o.status !== "CANCELLED" && o.totalValue > 0 && o.orderDate.getTime() >= from)
       // ponytail: khớp theo tên; tên ngắn phải trùng hẳn. Sai/sót thì quản trị gắn đơn tay.
-      .filter((o) => (c.nameKey.length >= 5 ? nameKeyOf(o.customerName).includes(c.nameKey) : nameKeyOf(o.customerName) === c.nameKey))
+      .filter((o) => companyKey(o.customerName) === companyKey(c.nameKey) || (c.nameKey.length >= 5 && nameKeyOf(o.customerName).includes(c.nameKey)))
       .sort((a, b) => a.orderDate.getTime() - b.orderDate.getTime())[0] ?? null
   );
 }

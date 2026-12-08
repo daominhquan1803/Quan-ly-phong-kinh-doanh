@@ -57,3 +57,16 @@ describe("ratioText và enoughAttempts", () => {
     expect(enoughAttempts([d("2026-11-01"), d("2026-11-06"), d("2026-11-11")])).toBe(true);
   });
 });
+
+describe("so tên công ty", () => {
+  const order = (customerName: string) => [{ id: "o", orderCode: "DH", customerName, orderDate: new Date("2026-11-05"), totalValue: 10, status: "NEW" }];
+  const match = (name: string, orderName: string) => matchFirstOrder({ nameKey: nameKeyOf(name), contactedAt: new Date("2026-11-01"), orderId: null }, order(orderName));
+
+  it("khớp dù viết Cty, thiếu loại hình, có dấu câu", () => {
+    expect(match("Cty TNHH Legend Bright (Việt Nam)", "CÔNG TY TNHH LEGEND BRIGHT VIỆT NAM")).not.toBeNull();
+    expect(match("CÔNG TY TNHH CƠ ĐIỆN LIYANG VIỆT NAM.", "Công ty TNHH Cơ điện Liyang")).not.toBeNull();
+  });
+  it("không khớp công ty khác chỉ vì chung một phần tên", () => {
+    expect(match("Công ty TNHH Samsung Việt Nam", "Công ty TNHH Samsung Display Việt Nam")).toBeNull();
+  });
+});
