@@ -22,7 +22,7 @@ export default async function CarePage() {
         </div>
       </div>
       <Suspense fallback={null}>
-        <CareTabs defaultTab={isAdmin ? "team" : "log"} canVerify={isSystemAdmin(session)} />
+        <CareTabs defaultTab={isAdmin ? "team" : "log"} canVerify={isSystemAdmin(session)} userId={session?.user?.id ?? ""} />
       </Suspense>
     </div>
   );
