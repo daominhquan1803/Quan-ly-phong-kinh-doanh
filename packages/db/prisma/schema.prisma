@@ -187,6 +187,8 @@ model User {
   customers              Customer[]                  @relation("CustomerSalesEmployee")
   careLogs               CustomerCareLog[]           @relation("CareLogEmployee")
   careSpotChecks         CareSpotCheck[]             @relation("CareSpotCheckBy")
+  newCustomers           NewCustomer[]               @relation("NewCustomerEmployee")
+  newCustomerNotes       NewCustomerNote[]           @relation("NewCustomerNoteAuthor")
 
   @@map("users")
 }
@@ -2134,4 +2136,51 @@ model KeyPurchaseAlias {
 
   @@index([customerId])
   @@map("key_purchase_aliases")
+}
+
+// Theo dõi khách hàng mới (spec 2026-12-08): nạp từ dòng "Khách hàng mới liên hệ" được tính ở Kế hoạch tuần.
+// "Có đơn" và "quá hạn" tính lúc đọc (lib/new-customer.ts), không lưu.
+model NewCustomer {
+  id            String            @id @default(cuid())
+  nameKey       String            @unique
+  customerName  String
+  employeeId    String
+  employee      User              @relation("NewCustomerEmployee", fields: [employeeId], references: [id])
+  contactedAt   DateTime
+  contactName   String?
+  contactPhone  String?
+  need          String?
+  stage         String            @default("CONTACTED") // CONTACTED | CARING | WAITING | CLOSE_REQUESTED | LOST
+  nextAction    String?
+  nextActionAt  DateTime?
+  dueAt         DateTime
+  extendTo      DateTime?
+  extendReason  String?
+  directive     String?
+  directiveDue  DateTime?
+  directiveDone DateTime?
+  lostReason    String?
+  lostNote      String?
+  reviewedAt    DateTime?
+  orderId       String? // chỉ khi gắn đơn bằng tay
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  notes         NewCustomerNote[]
+
+  @@map("new_customers")
+}
+
+// Nhật ký: chỉ thêm, không sửa, không xoá.
+model NewCustomerNote {
+  id            String      @id @default(cuid())
+  newCustomerId String
+  newCustomer   NewCustomer @relation(fields: [newCustomerId], references: [id], onDelete: Cascade)
+  authorId      String
+  author        User        @relation("NewCustomerNoteAuthor", fields: [authorId], references: [id])
+  kind          String // NOTE | STAGE | DIRECTIVE | REVIEW
+  text          String
+  createdAt     DateTime    @default(now())
+
+  @@index([newCustomerId, createdAt])
+  @@map("new_customer_notes")
 }
