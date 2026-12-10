@@ -1,6 +1,7 @@
 import { prisma } from "@hoanggia/db";
 import { WeekPlanMetric } from "@prisma/client";
 import { normalizeVN } from "./text-normalize";
+import { COUNTED_LOG } from "./customer-care";
 import { classifyEntries, hasCountedTrip, missingFields, RETRO_EXISTING_CHECK, WEEK_ENTRY_COMPLETE_FROM, type EntryClass, type TripStopLite } from "./week-plan-entry";
 import { COUNTED_NEW_STOP_WHERE, COUNTED_STOP_WHERE, COUNTED_TRIP_WHERE } from "./business-trip-report";
 import { loadStopCredits } from "./trip-credit";
@@ -288,7 +289,7 @@ async function lastPriorOrderForVisitedCompanies(companyNames: Set<string>, befo
  * để không đếm trùng. */
 async function careContactsForWeek(employeeIds: string[], start: Date, end: Date) {
   const logs = await prisma.customerCareLog.findMany({
-    where: { employeeId: { in: employeeIds }, createdAt: { gte: start, lt: end }, outcome: { not: "NO_CONTACT" } },
+    where: { employeeId: { in: employeeIds }, createdAt: { gte: start, lt: end }, outcome: { not: "NO_CONTACT" }, ...COUNTED_LOG },
     select: { employeeId: true, channel: true, note: true, createdAt: true, customer: { select: { customerCode: true, customerName: true } } },
     orderBy: { createdAt: "asc" },
   });

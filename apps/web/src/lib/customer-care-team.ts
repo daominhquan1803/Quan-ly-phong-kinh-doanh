@@ -1,4 +1,5 @@
 import { prisma } from "@hoanggia/db";
+import { NO_DATE } from "./customer-care";
 import { getCareOverview, getUncaredRisks, vnToday, type UncaredRisk } from "./customer-care-query";
 
 /**
@@ -42,6 +43,9 @@ export interface CareDetail {
   needValueBand: string | null;
   /** Ảnh minh chứng (xem /api/customer-care/photos/[id]). */
   photoIds?: string[];
+  logId?: string;
+  /** Kết quả kiểm tra của trưởng phòng: OK | FAKE | NO_DATE. */
+  check?: string | null;
   at: string;
 }
 
@@ -73,6 +77,8 @@ export interface CareTeamReport {
 }
 
 const DETAIL_SELECT = {
+  id: true,
+  spotCheck: { select: { result: true } },
   customerId: true,
   employeeId: true,
   outcome: true,
@@ -89,6 +95,8 @@ const DETAIL_SELECT = {
 } as const;
 
 type DetailRow = {
+  id: string;
+  spotCheck?: { result: string } | null;
   customerId: string;
   employeeId: string;
   outcome: string;
@@ -117,6 +125,8 @@ function toDetail(l: DetailRow): CareDetail {
     needGroup: l.needGroup,
     needValueBand: l.needValueBand,
     photoIds: l.photos.map((p) => p.id),
+    logId: l.id,
+    check: l.spotCheck?.result ?? null,
     at: l.createdAt.toISOString(),
   };
 }
@@ -142,12 +152,14 @@ export async function getCareDetails(options: { date?: string; onlyEmployeeId?: 
   ]);
   const names = new Map(sales.map((s) => [s.id, s.name]));
   for (const l of logs) if (!names.has(l.employeeId)) names.set(l.employeeId, l.employee.name);
+  // Vẫn hiện mọi lần ghi; số đếm bỏ lần "ảnh không có ngày".
   const details = logs.map(toDetail);
+  const counted = details.filter((d) => d.check !== NO_DATE);
   const members = [...names].map(([id, name]) => ({
     id,
     name,
-    customers: new Set(details.filter((d) => d.employeeId === id).map((d) => d.customerId)).size,
-    logs: details.filter((d) => d.employeeId === id).length,
+    customers: new Set(counted.filter((d) => d.employeeId === id).map((d) => d.customerId)).size,
+    logs: counted.filter((d) => d.employeeId === id).length,
   }));
   members.sort((a, b) => b.customers - a.customers || a.name.localeCompare(b.name, "vi"));
   return { date, members, details };
@@ -226,6 +238,7 @@ export async function getCareTeamReport(options: { date?: string; onlyEmployeeId
     if (!s) continue;
     const t = l.createdAt.getTime();
     if (t >= dayStart.getTime()) details.push(toDetail(l));
+    if (l.spotCheck?.result === NO_DATE) continue;
     if (t >= monthStart.getTime()) customersMonth.get(l.employeeId)!.add(l.customerId);
     if (t >= weekStart.getTime()) customersWeek.get(l.employeeId)!.add(l.customerId);
     if (t >= dayStart.getTime()) {

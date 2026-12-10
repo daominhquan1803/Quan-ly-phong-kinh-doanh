@@ -1,6 +1,7 @@
 import { prisma, normalizeCustomerCode } from "@hoanggia/db";
 import { loadAliases, VISIBLE_CUSTOMER } from "./customer-merge";
 import { companyKey } from "./lead-care";
+import { COUNTED_LOG } from "./customer-care";
 import { similarity } from "./text-normalize";
 import { buildMatcher, goalProgress, type Line } from "./purchase-items";
 import { COUNTED_ANY_STOP_WHERE } from "./business-trip-report";
@@ -107,7 +108,7 @@ export async function keyRows(now: Date = new Date()) {
       customer: {
         include: {
           salesEmployee: { select: { name: true } },
-          careLogs: { where: { outcome: { not: "NO_CONTACT" } }, select: { createdAt: true, channel: true } },
+          careLogs: { where: { outcome: { not: "NO_CONTACT" }, ...COUNTED_LOG }, select: { createdAt: true, channel: true } },
           keyActions: { where: { status: "OPEN" }, select: { dueDate: true } },
           keyIssues: { where: { closedAt: null }, select: { dueDate: true } },
           keyGoals: { where: { status: "APPROVED" } },

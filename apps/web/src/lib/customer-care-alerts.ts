@@ -13,6 +13,7 @@ import {
   type Tier,
 } from "./customer-care-plan";
 import { openProblem } from "./customer-care-team";
+import { COUNTED_LOG } from "./customer-care";
 import { workingDeadline } from "./admin-kpi";
 import { getUnassignedCustomers } from "./customer-care-unassigned";
 
@@ -182,7 +183,7 @@ async function buildEscalations(plan: CarePlan, managerIds: string[], nameOf: Ma
   const prevDays = workingDays(plan.today - 9 * DAY, plan.today - DAY).slice(-2);
   if (prevDays.length === 2 && prevDays[0] >= start) {
     const logged = await prisma.customerCareLog.findMany({
-      where: { createdAt: { gte: new Date(prevDays[0]), lt: new Date(prevDays[1] + DAY) } },
+      where: { createdAt: { gte: new Date(prevDays[0]), lt: new Date(prevDays[1] + DAY) }, ...COUNTED_LOG },
       select: { employeeId: true },
       distinct: ["employeeId"],
     });

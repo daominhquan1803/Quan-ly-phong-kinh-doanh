@@ -1,5 +1,6 @@
 import { prisma, normalizeCustomerCode } from "@hoanggia/db";
 import { checkSeason, suggestSeasonMonths, type SeasonCheckResult } from "./customer-season";
+import { COUNTED_LOG } from "./customer-care";
 import { getCustomerRiskReport } from "./customer-risk-query";
 import { loadAliases, VISIBLE_CUSTOMER } from "./customer-merge";
 
@@ -31,7 +32,7 @@ export async function getUncaredRisks(now: Date = new Date()): Promise<UncaredRi
       id: true,
       customerCode: true,
       customerName: true,
-      careLogs: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true, outcome: true } },
+      careLogs: { where: COUNTED_LOG, orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true, outcome: true } },
     },
   });
   const byCode = new Map(customers.map((c) => [normalizeCustomerCode(c.customerCode), c]));
@@ -137,7 +138,7 @@ export async function getCareOverview(options: { onlyEmployeeId?: string }, now:
     orderBy: { customerName: "asc" },
     include: {
       salesEmployee: { select: { id: true, name: true } },
-      careLogs: { orderBy: { createdAt: "desc" }, select: { createdAt: true, outcome: true, followUpAt: true } },
+      careLogs: { where: COUNTED_LOG, orderBy: { createdAt: "desc" }, select: { createdAt: true, outcome: true, followUpAt: true } },
     },
   });
   const orderDates = await loadOrderDates(customers);

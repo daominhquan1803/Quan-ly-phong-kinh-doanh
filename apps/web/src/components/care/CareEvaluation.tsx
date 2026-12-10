@@ -147,7 +147,7 @@ interface Sample {
   photos?: { id: string }[];
   employee: { name: string };
   customer: { id: string; customerCode: string; customerName: string; contactPerson: string | null };
-  spotCheck: { result: "OK" | "FAKE"; note: string | null; createdAt: string; checkedBy: { name: string } } | null;
+  spotCheck: { result: "OK" | "FAKE" | "NO_DATE"; note: string | null; createdAt: string; checkedBy: { name: string } } | null;
 }
 
 /** Kiểm tra chéo: 3 lần ghi ngẫu nhiên / NVKD / tuần trước — trưởng phòng gọi khách xác minh. */
@@ -207,7 +207,7 @@ export function SpotChecks({ canVerify, onOpenCustomer }: { canVerify: boolean; 
               <div className="shrink-0 text-right">
                 {s.spotCheck && (
                   <p className={s.spotCheck.result === "OK" ? "text-emerald-300" : "text-alert"}>
-                    {s.spotCheck.result === "OK" ? "Đúng" : "Ghi khống"} · {s.spotCheck.checkedBy.name}
+                    {s.spotCheck.result === "OK" ? "Đúng" : s.spotCheck.result === "FAKE" ? "Ghi khống" : "Ảnh không có ngày, không tính"} ·{s.spotCheck.checkedBy.name}
                     {s.spotCheck.note ? ` — ${s.spotCheck.note}` : ""}
                   </p>
                 )}

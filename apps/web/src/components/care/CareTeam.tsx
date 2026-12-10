@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, BellRing, ClipboardList, Lightbulb, Users } from "lucide-react";
 import { cn, formatDateVN } from "@/lib/utils";
 import {
@@ -196,7 +196,7 @@ export function CareTeam({ onOpenCustomer, canVerify }: { onOpenCustomer: (custo
             <p className="mt-2 text-[11px] text-muted-foreground">“Khách hôm nay” = số khách khác nhau đã được ghi chăm sóc trong ngày. 7 ngày tính đến hết ngày chọn.</p>
           </div>
 
-          <DetailsSection team={team} onOpenCustomer={onOpenCustomer} />
+          <DetailsSection team={team} canVerify={canVerify} onOpenCustomer={onOpenCustomer} />
 
           <div className={card}>
             <SectionHead
@@ -345,7 +345,15 @@ export function CareTeam({ onOpenCustomer, canVerify }: { onOpenCustomer: (custo
 }
 
 /** "Chi tiết chăm sóc": có ô chọn ngày RIÊNG (mặc định hôm nay), mỗi thành viên một cột nằm ngang. */
-function DetailsSection({ team, onOpenCustomer }: { team: boolean; onOpenCustomer: (customerId: string) => void }) {
+function DetailsSection({ team, canVerify, onOpenCustomer }: { team: boolean; canVerify: boolean; onOpenCustomer: (customerId: string) => void }) {
+  const qc = useQueryClient();
+  const [markError, setMarkError] = useState<string | null>(null);
+  async function mark(logId: string, result: "NO_DATE" | "CLEAR") {
+    setMarkError(null);
+    const res = await fetch("/api/customer-care/spot-checks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ logId, result }) });
+    if (!res.ok) setMarkError((await res.json().catch(() => ({}))).error ?? "Không lưu được");
+    await qc.invalidateQueries(); // số chạm hiện ở nhiều khối trên trang
+  }
   const [date, setDate] = useState(todayYmd());
   const [filter, setFilter] = useState("");
   const { data, isLoading, error } = useQuery({
@@ -388,6 +396,7 @@ function DetailsSection({ team, onOpenCustomer }: { team: boolean; onOpenCustome
       />
       {isLoading && <p className="text-sm text-muted-foreground">Đang tải...</p>}
       {error && <p className="text-sm text-alert">{(error as Error).message}</p>}
+      {markError && <p className="text-sm text-alert">{markError}</p>}
       {data && (
         <div className="overflow-x-auto">
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${Math.max(cols.length, 1)}, minmax(230px, 1fr))` }}>
@@ -414,6 +423,15 @@ function DetailsSection({ team, onOpenCustomer }: { team: boolean; onOpenCustome
                             <span className="text-[11px] text-muted-foreground">{CARE_CHANNEL_LABEL[d.channel as CareChannelKey] ?? d.channel}</span>
                           </div>
                           <PhotoThumbs ids={d.photoIds} />
+                          {d.check === "NO_DATE" && <p className="mt-0.5 text-[11px] text-alert">Ảnh không có ngày — không tính</p>}
+                          {canVerify && d.logId && d.check !== "FAKE" && (
+                            <button
+                              onClick={() => mark(d.logId!, d.check === "NO_DATE" ? "CLEAR" : "NO_DATE")}
+                              className="mt-1 rounded-lg border border-gray-200/40 px-2 py-0.5 text-[11px] text-ink2 hover:bg-white/5"
+                            >
+                              {d.check === "NO_DATE" ? "Tính lại" : "Ảnh không có ngày"}
+                            </button>
+                          )}
                           {(d.issueType || d.needGroup || d.expectedMonth || d.note) && (
                             <p className="mt-0.5 text-[11px] text-muted-foreground">
                               {d.issueType && <span className="text-alert">{ISSUE_TYPE_LABEL[d.issueType as keyof typeof ISSUE_TYPE_LABEL] ?? d.issueType}. </span>}

@@ -40,6 +40,11 @@ export const VALUE_BAND_LABEL: Record<(typeof VALUE_BANDS)[number], string> = {
 /** Ảnh minh chứng bắt buộc cho mỗi lần ghi (ảnh tin nhắn Zalo / cuộc gọi / gặp khách) — anh Quân chốt 24/10/2026. */
 export const MAX_CARE_PHOTOS = 3;
 
+/** Trưởng phòng đánh dấu "Ảnh không có ngày" (care_spot_checks.result): lần ghi không tính vào số chạm và KPI. */
+export const NO_DATE = "NO_DATE";
+/** Điều kiện Prisma: chỉ lấy lần ghi ĐƯỢC TÍNH. */
+export const COUNTED_LOG = { OR: [{ spotCheck: { is: null } }, { spotCheck: { is: { result: { not: NO_DATE } } } }] };
+
 /** Số ngày tự hẹn gọi lại khi "Không liên lạc được". */
 export const NO_CONTACT_RETRY_DAYS = 3;
 

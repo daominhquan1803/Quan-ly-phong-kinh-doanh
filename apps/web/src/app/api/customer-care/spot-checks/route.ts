@@ -44,7 +44,8 @@ export async function GET() {
 
 const schema = z.object({
   logId: z.string().min(1),
-  result: z.enum(["OK", "FAKE"]),
+  // CLEAR = bỏ đánh dấu.
+  result: z.enum(["OK", "FAKE", "NO_DATE", "CLEAR"]),
   note: z.string().trim().max(500).optional().nullable(),
 });
 
@@ -58,6 +59,11 @@ export async function POST(req: NextRequest) {
     if (result === "FAKE" && !note) return NextResponse.json({ error: "Ghi rõ vì sao xác định là ghi khống" }, { status: 400 });
     const log = await prisma.customerCareLog.findUnique({ where: { id: logId }, select: { id: true } });
     if (!log) return NextResponse.json({ error: "Không tìm thấy lần ghi" }, { status: 404 });
+    if (result === "CLEAR") {
+      // Chỉ bỏ được "ảnh không có ngày"; kết quả xác minh Đúng / Ghi khống giữ nguyên.
+      await prisma.careSpotCheck.deleteMany({ where: { logId, result: "NO_DATE" } });
+      return NextResponse.json({ check: null });
+    }
     const data = { result, note: note || null, checkedById: session.user.id };
     const check = await prisma.careSpotCheck.upsert({ where: { logId }, create: { logId, ...data }, update: data });
     return NextResponse.json({ check });

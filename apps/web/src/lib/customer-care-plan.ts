@@ -1,5 +1,6 @@
 import { prisma, normalizeCustomerCode } from "@hoanggia/db";
 import { normalizeVN } from "./text-normalize";
+import { COUNTED_LOG, NO_DATE } from "./customer-care";
 import { COUNTED_ANY_STOP_WHERE } from "./business-trip-report";
 import { workingDeadline } from "./admin-kpi";
 import { loadAliases, VISIBLE_CUSTOMER } from "./customer-merge";
@@ -193,7 +194,7 @@ export async function loadCarePlan(options: { onlyEmployeeId?: string } = {}, no
       select: { customerCode: true, customerName: true, orderDate: true, totalValue: true },
     }),
     prisma.customerCareLog.findMany({
-      where: { customerId: { in: customers.map((c) => c.id) }, outcome: { not: "NO_CONTACT" } },
+      where: { customerId: { in: customers.map((c) => c.id) }, outcome: { not: "NO_CONTACT" }, ...COUNTED_LOG },
       select: { customerId: true, createdAt: true },
     }),
     prisma.businessTripStop.findMany({
@@ -315,12 +316,12 @@ export async function evaluateCare(
       select: { userId: true, link: true, createdAt: true },
     }),
     prisma.customerCareLog.findMany({
-      where: { employeeId: { in: empIds }, createdAt: { gte: new Date(start - 60 * DAY), lt: toD } },
+      where: { employeeId: { in: empIds }, createdAt: { gte: new Date(start - 60 * DAY), lt: toD }, ...COUNTED_LOG },
       select: { id: true, customerId: true, employeeId: true, outcome: true, note: true, createdAt: true },
       orderBy: { createdAt: "asc" },
     }),
     prisma.careSpotCheck.findMany({
-      where: { log: { employeeId: { in: empIds } }, createdAt: { gte: fromD, lt: toD } },
+      where: { log: { employeeId: { in: empIds } }, createdAt: { gte: fromD, lt: toD }, result: { not: NO_DATE } },
       select: { result: true, log: { select: { employeeId: true } } },
     }),
   ]);
