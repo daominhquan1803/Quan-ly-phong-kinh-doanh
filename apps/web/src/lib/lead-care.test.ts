@@ -31,6 +31,8 @@ describe("mapOutcome", () => {
     expect(mapOutcome("Đang đàm phán", "REACHED")).toBe("NEW_NEED");
     expect(mapOutcome("Quan tâm, hẹn gọi lại", "REACHED")).toBe("NORMAL");
     expect(mapOutcome(null, null)).toBe("NORMAL");
+    expect(mapOutcome("Quan tâm, hẹn gọi lại", "REACHED", true)).toBe("PROSPECT");
+    expect(mapOutcome("Không liên lạc được", "NO_RESPONSE", true)).toBe("NO_CONTACT");
   });
 });
 

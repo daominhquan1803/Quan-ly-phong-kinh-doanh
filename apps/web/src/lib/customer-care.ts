@@ -5,7 +5,7 @@
 import { z } from "zod";
 
 export const CARE_CHANNELS = ["CALL", "ZALO", "MEET"] as const;
-export const CARE_OUTCOMES = ["NORMAL", "UPCOMING_ORDER", "NEW_NEED", "ISSUE", "NO_CONTACT", "LOST", "RESOLVED"] as const;
+export const CARE_OUTCOMES = ["NORMAL", "UPCOMING_ORDER", "NEW_NEED", "ISSUE", "NO_CONTACT", "LOST", "RESOLVED", "PROSPECT"] as const;
 /** Kết quả bắt buộc ghi chú: có vấn đề (vấn đề gì), mất khách (vì sao), đã xử lý xong (xử lý thế nào). */
 export const NOTE_REQUIRED: readonly string[] = ["ISSUE", "LOST", "RESOLVED"];
 export const ISSUE_TYPES = ["PRICE", "QUALITY", "DELIVERY", "DEBT", "OTHER"] as const;
@@ -23,6 +23,7 @@ export const CARE_OUTCOME_LABEL: Record<CareOutcomeKey, string> = {
   NO_CONTACT: "Không liên lạc được",
   LOST: "Đã chuyển NCC khác",
   RESOLVED: "Đã xử lý xong vấn đề",
+  PROSPECT: "Đang xin thông tin, chưa mua",
 };
 export const ISSUE_TYPE_LABEL: Record<(typeof ISSUE_TYPES)[number], string> = {
   PRICE: "Giá",

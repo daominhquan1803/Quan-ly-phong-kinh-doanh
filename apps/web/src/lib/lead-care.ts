@@ -6,7 +6,7 @@ import { normalizeVN } from "./text-normalize";
 import type { EntryCandidate } from "./lead-scan";
 
 export type CareChannelKey = "CALL" | "ZALO" | "MEET";
-export type CareOutcomeKey = "NORMAL" | "NEW_NEED" | "NO_CONTACT" | "LOST";
+export type CareOutcomeKey = "NORMAL" | "NEW_NEED" | "NO_CONTACT" | "LOST" | "PROSPECT";
 
 /** Từ chỉ loại hình công ty — bỏ đi để "Công ty TNHH ABC Việt Nam" và "ABC" ra cùng 1 khoá. Chỉ so sánh BẰNG nhau (không so gần đúng) cho an toàn. */
 const LEGAL_WORDS = /\b(cong ty|tnhh|co phan|cp|mtv|tm|dv|jsc|ltd|co|company|limited|corporation|corp|inc)\b/g;
@@ -29,12 +29,13 @@ export function mapChannel(channel: string | null | undefined): CareChannelKey {
 }
 
 /** Kết quả chữ tự do -> kết quả chăm sóc của app. Thứ tự: mất khách > không liên lạc được > cơ hội bán > bình thường. */
-export function mapOutcome(result: string | null | undefined, kind: string | null | undefined): CareOutcomeKey {
+export function mapOutcome(result: string | null | undefined, kind: string | null | undefined, isLead = false): CareOutcomeKey {
   const t = normalizeVN(result ?? "");
   if (/da co ncc|tu choi|loai|khong phu hop|chuyen (sang )?ncc|da chon ncc/.test(t)) return "LOST";
   if (kind === "NO_RESPONSE") return "NO_CONTACT";
   if (/bao gia|gui mau|dam phan|co don|da mua|dat hang/.test(t)) return "NEW_NEED";
-  return "NORMAL";
+  // Khách tiềm năng (hồ sơ KHM-) chưa mua nên không thể "vẫn mua bình thường".
+  return isLead ? "PROSPECT" : "NORMAL";
 }
 
 export const ownershipOf = (nationality: string): "VN" | "FDI" => (normalizeVN(nationality).startsWith("viet") ? "VN" : "FDI");

@@ -198,7 +198,7 @@ async function syncCustomers(cands: EntryCandidate[], now: Date = new Date()): P
   const logByKey = new Map(logs.map((l) => [l.sheetKey!, l.id]));
 
   // Lần mới nhất của từng khách (theo ngày liên hệ) mới được gắn hẹn chăm sóc lại.
-  const resolved: { cand: EntryCandidate; customerId: string }[] = [];
+  const resolved: { cand: EntryCandidate; customerId: string; isLead: boolean }[] = [];
   const conflictSeen = new Set<string>();
   const conflict = (c: EntryCandidate, why: string) => {
     const line = `${c.customerName} (${empName.get(c.employeeId) ?? "?"}) — ${why}`;
@@ -252,13 +252,14 @@ async function syncCustomers(cands: EntryCandidate[], now: Date = new Date()): P
       Object.assign(cust, data);
       if (takeOwner) await assignCustomerToUnassignedInvoices(cust.customerCode, c.employeeId);
     }
-    resolved.push({ cand: c, customerId: cust.id });
+    resolved.push({ cand: c, customerId: cust.id, isLead: cust.customerCode.startsWith("KHM-") });
   }
 
   const latest = new Map<string, EntryCandidate>(); // customerId -> lần liên hệ mới nhất (đã sắp theo ngày tăng dần)
   for (const r of resolved) latest.set(r.customerId, r.cand);
   const reminded: string[] = [];
-  for (const { cand: c, customerId } of resolved) {
+  for (const { cand: c, customerId, isLead } of resolved) {
+    const outcome = mapOutcome(c.result, c.resultKind, isLead);
     const sheetKey = `${c.sheetKey}|${c.entryDate}`;
     const isLatest = latest.get(customerId) === c;
     const followUpAt = isLatest ? vnMidnight(c.nextActionAt) : null;
@@ -266,9 +267,9 @@ async function syncCustomers(cands: EntryCandidate[], now: Date = new Date()): P
       customerId,
       employeeId: c.employeeId,
       channel: mapChannel(c.channel),
-      outcome: mapOutcome(c.result, c.resultKind),
+      outcome,
       note: careNote(c),
-      needGroup: mapOutcome(c.result, c.resultKind) === "NEW_NEED" ? c.need.slice(0, 100) : null,
+      needGroup: outcome === "NEW_NEED" ? c.need.slice(0, 100) : null,
       followUpAt,
     };
     const existingId = logByKey.get(sheetKey);

@@ -290,7 +290,7 @@ function QuickLog({ customer, onSaved }: { customer: CareCustomerRow; onSaved: (
 
       <Label>Kết quả</Label>
       <div className="flex flex-wrap gap-2">
-        {CARE_OUTCOMES.filter((o) => o !== "RESOLVED" || customer.openIssue).map((o) => (
+        {CARE_OUTCOMES.filter((o) => (o !== "RESOLVED" || customer.openIssue) && (o !== "NORMAL" || !customer.customerCode.startsWith("KHM-"))).map((o) => (
           <Chip key={o} active={outcome === o} onClick={() => setOutcome(o)}>{CARE_OUTCOME_LABEL[o]}</Chip>
         ))}
       </div>

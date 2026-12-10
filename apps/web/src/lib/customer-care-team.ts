@@ -165,7 +165,7 @@ export async function getCareDetails(options: { date?: string; onlyEmployeeId?: 
   return { date, members, details };
 }
 
-const CONTACTED = new Set(["NORMAL", "UPCOMING_ORDER", "NEW_NEED", "RESOLVED"]);
+const CONTACTED = new Set(["NORMAL", "UPCOMING_ORDER", "NEW_NEED", "RESOLVED", "PROSPECT"]);
 
 /**
  * Vấn đề còn mở của 1 khách từ lịch sử ghi (mới nhất trước) — trả vị trí lần ghi gây ra vấn đề:

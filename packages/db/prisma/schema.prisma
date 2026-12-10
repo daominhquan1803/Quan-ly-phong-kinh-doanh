@@ -1659,6 +1659,7 @@ enum CareOutcome {
   NO_CONTACT // không liên lạc được
   LOST // đã chuyển nhà cung cấp khác
   RESOLVED // đã xử lý xong vấn đề trước đó (bắt buộc ghi cách xử lý) — chỉ RESOLVED mới đóng vấn đề ISSUE
+  PROSPECT // khách mới, đang xin thông tin, chưa mua hàng
 }
 
 model Notification {

@@ -22,8 +22,9 @@ import { PhotoThumbs } from "./CarePhotos";
 const card = "rounded-2xl border border-gray-200/30 p-4";
 const KIND_LABEL = { ISSUE: "Có vấn đề", LOST: "Đã chuyển NCC khác", NO_CONTACT: "Không liên lạc được nhiều lần" } as const;
 const KIND_STYLE = { ISSUE: "text-amber-400", LOST: "text-alert", NO_CONTACT: "text-sky-300" } as const;
-const OUTCOME_ORDER: CareOutcomeKey[] = ["NORMAL", "UPCOMING_ORDER", "NEW_NEED", "ISSUE", "NO_CONTACT", "LOST"];
+const OUTCOME_ORDER: CareOutcomeKey[] = ["PROSPECT", "NORMAL","UPCOMING_ORDER", "NEW_NEED", "ISSUE", "NO_CONTACT", "LOST"];
 const OUTCOME_TONE: Record<string, string> = {
+  PROSPECT: "text-violet-300 border-violet-500/40",
   NORMAL: "text-emerald-300 border-emerald-500/40",
   UPCOMING_ORDER: "text-sky-300 border-sky-500/40",
   NEW_NEED: "text-amber-400 border-amber-500/40",
