@@ -50,6 +50,20 @@ export async function POST(req: NextRequest) {
     const photoIds = Array.from(new Set(parsed.data.photoIds));
     const own = await prisma.careLogPhoto.count({ where: { id: { in: photoIds }, uploaderId: session.user.id, logId: null } });
     if (own !== photoIds.length) return NextResponse.json({ error: "Ảnh đính kèm không hợp lệ, hãy tải lại ảnh" }, { status: 400 });
+    // Chặn dùng lại ảnh: trùng từng byte với ảnh của lần ghi trước (của bất kỳ ai). So cỡ trước nên gần như không phải đọc data.
+    // ponytail: chỉ bắt ảnh trùng hệt; chụp lại cùng đoạn chat thì lọt — dựa vào kiểm tra chéo.
+    const [used] = await prisma.$queryRaw<{ customerName: string; createdAt: Date }[]>`
+      SELECT c."customerName", l."createdAt"
+      FROM care_log_photos n
+      JOIN care_log_photos o ON o."sizeBytes" = n."sizeBytes" AND o."logId" IS NOT NULL AND o.data = n.data
+      JOIN customer_care_logs l ON l.id = o."logId"
+      JOIN customers c ON c.id = l."customerId"
+      WHERE n.id = ANY(${photoIds})
+      ORDER BY l."createdAt" LIMIT 1`;
+    if (used) {
+      const day = used.createdAt.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" });
+      return NextResponse.json({ error: `Ảnh này đã dùng cho lần chăm sóc ${used.customerName} ngày ${day}. Hãy bỏ ảnh đó và chụp ảnh liên lạc mới` }, { status: 400 });
+    }
     const isKey = customer.keyAccounts.length > 0;
     const { nextAction, outcome, contactId } = parsed.data;
     const bad = (error: string) => NextResponse.json({ error }, { status: 400 });

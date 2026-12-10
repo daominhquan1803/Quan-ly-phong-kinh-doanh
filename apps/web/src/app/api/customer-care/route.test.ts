@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
-const h = vi.hoisted(() => ({ auth: vi.fn(), customer: vi.fn(), photos: vi.fn(), contact: vi.fn(), create: vi.fn(), action: vi.fn() }));
+const h = vi.hoisted(() => ({ auth: vi.fn(), customer: vi.fn(), photos: vi.fn(), contact: vi.fn(), create: vi.fn(), action: vi.fn(), raw: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: h.auth }));
 vi.mock("@/lib/customer-care-alerts", () => ({ lostMessages: vi.fn() }));
 vi.mock("@hoanggia/db", () => {
   const prisma = {
     customer: { findUnique: h.customer }, careLogPhoto: { count: h.photos }, customerContact: { count: h.contact },
-    customerCareLog: { create: h.create }, keyAction: { create: h.action },
+    customerCareLog: { create: h.create }, keyAction: { create: h.action }, $queryRaw: h.raw,
     $transaction: (fn: (tx: unknown) => unknown): unknown => fn(prisma),
   };
   return { prisma, normalizeCustomerCode: (s: string) => s };
@@ -25,6 +25,17 @@ beforeEach(() => {
   h.photos.mockResolvedValue(1);
   h.contact.mockResolvedValue(1);
   h.create.mockResolvedValue({ id: "l", customerId: "c1", outcome: "NORMAL" });
+  h.raw.mockResolvedValue([]);
+});
+
+describe("ảnh minh chứng", () => {
+  it("ảnh đã dùng cho lần ghi trước: 400, nêu khách và ngày giờ Việt Nam", async () => {
+    h.raw.mockResolvedValue([{ customerName: "Công ty A", createdAt: new Date("2026-12-01T18:00:00Z") }]);
+    const res = await post({ ...base, contactId: "ct", nextAction: next });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("Công ty A ngày 02/12/2026");
+    expect(h.create).not.toHaveBeenCalled();
+  });
 });
 
 describe("ghi chăm sóc khách trọng điểm", () => {
