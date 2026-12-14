@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@hoanggia/db";
-import { requireSession, requireSystemAdmin, UnauthorizedError, ForbiddenError } from "@/lib/rbac";
+import { isSystemAdmin, requireSession, requireSystemAdmin, UnauthorizedError, ForbiddenError } from "@/lib/rbac";
 import { customerDataSummary } from "@/lib/customer-merge";
 import { computeDueDateFromTerm, PaymentTerm } from "@/lib/customer-payment-term";
 import { emailListField, normalizeEmailList } from "@/lib/debt-reminder";
@@ -55,6 +55,14 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     } else {
       if (fields.paymentTermDays !== undefined) data.paymentTermDays = fields.paymentTermDays;
       if (fields.paymentTermMonthOffset !== undefined) data.paymentTermMonthOffset = fields.paymentTermMonthOffset;
+    }
+
+    // Thời hạn công nợ (và tính lại hạn) chỉ quản trị hệ thống. Gửi lại đúng giá trị đang có thì cho qua.
+    const editsTerm = (["paymentTermType", "paymentTermDays", "paymentTermMonthOffset"] as const).some(
+      (k) => k in data && data[k] !== target[k]
+    );
+    if ((editsTerm || recomputeDueDates) && !isSystemAdmin(session)) {
+      throw new ForbiddenError("Chỉ quản trị hệ thống được đổi thời hạn công nợ");
     }
 
     const customer = await prisma.customer.update({ where: { id: params.id }, data });

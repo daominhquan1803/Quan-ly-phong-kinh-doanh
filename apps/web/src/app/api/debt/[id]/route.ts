@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@hoanggia/db";
-import { requireSession, UnauthorizedError, ForbiddenError } from "@/lib/rbac";
+import { isSystemAdmin, requireSession,UnauthorizedError, ForbiddenError } from "@/lib/rbac";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +62,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       expectedPaymentDate: nextExpectedPaymentDate,
     };
     if (isAdmin && parsed.data.dueDate !== undefined) {
-      data.dueDate = parsed.data.dueDate ? parseDateOnlyLocal(parsed.data.dueDate) : null;
+      const dueDate = parsed.data.dueDate ? parseDateOnlyLocal(parsed.data.dueDate) : null;
+      // Ô ngày gửi lại giá trị cũ khi rời ô: chỉ chặn khi thực sự đổi.
+      if (dueDate?.getTime() !== invoice.dueDate?.getTime() && !isSystemAdmin(session)) {
+        throw new ForbiddenError("Chỉ quản trị hệ thống được đổi hạn thanh toán");
+      }
+      data.dueDate = dueDate;
     }
     if (isAdmin && parsed.data.note !== undefined) {
       data.note = parsed.data.note ?? null;

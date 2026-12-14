@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma, resolveEmployeeIdByName } from "@hoanggia/db";
-import { requireAdmin, UnauthorizedError, ForbiddenError } from "@/lib/rbac";
+import { isSystemAdmin, requireAdmin,UnauthorizedError, ForbiddenError } from "@/lib/rbac";
 import { parseCustomerListExcel } from "@/lib/customer-import-parser";
 import { normalizeCustomerCode } from "@/lib/debt-customer-match";
 import { isValidEmail, parseEmailList } from "@/lib/debt-reminder";
@@ -19,7 +19,8 @@ function extractContactName(rawData: unknown): string | null {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin();
+    // Admin kinh doanh vẫn nhập được danh sách; cột thời hạn công nợ chỉ có tác dụng khi quản trị hệ thống nhập.
+    const canSetTerm = isSystemAdmin(await requireAdmin());
 
     const formData = await req.formData();
     const file = formData.get("file");
@@ -89,9 +90,13 @@ export async function POST(req: NextRequest) {
       const data = {
         customerName,
         salesEmployeeId,
-        paymentTermType: row.paymentTermType,
-        paymentTermDays: row.paymentTermDays,
-        paymentTermMonthOffset: row.paymentTermMonthOffset,
+        ...(canSetTerm
+          ? {
+              paymentTermType: row.paymentTermType,
+              paymentTermDays: row.paymentTermDays,
+              paymentTermMonthOffset: row.paymentTermMonthOffset,
+            }
+          : {}),
         // Không ghi đè Người liên hệ đã có sẵn (có thể admin đã tự sửa tay) — chỉ điền khi đang trống.
         ...((!existing || !existing.contactPerson) && fromOrder?.contactPerson
           ? { contactPerson: fromOrder.contactPerson }
@@ -115,6 +120,7 @@ export async function POST(req: NextRequest) {
       mergedFromDuplicates,
       createdCount,
       updatedCount,
+      termsIgnored: !canSetTerm && rows.some((r) => r.paymentTermType),
       skippedNoName: noNameFound.length,
       noNameSamples: noNameFound.slice(0, 20),
       unrecognizedTermCount: unrecognizedTerms.length,

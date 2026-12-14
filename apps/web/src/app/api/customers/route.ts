@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@hoanggia/db";
-import { requireAdmin, requireSession, scopeByOwner, UnauthorizedError, ForbiddenError } from "@/lib/rbac";
+import { requireAdmin, isSystemAdmin, requireSession,scopeByOwner, UnauthorizedError, ForbiddenError } from "@/lib/rbac";
 import { emailListField, normalizeEmailList } from "@/lib/debt-reminder";
 import { normalizeCustomerCode } from "@/lib/debt-customer-match";
 import { assignCustomerToUnassignedInvoices } from "@/lib/customer-invoice-sync";
@@ -53,6 +53,9 @@ export async function POST(req: NextRequest) {
     // gặp nhiều lần: "T.TRANGAN", "C.INDUSTRIAL", "MARUKOH.").
     const customerCode = normalizeCustomerCode(parsed.data.customerCode);
     if (!customerCode) return NextResponse.json({ error: "Mã khách hàng không hợp lệ" }, { status: 400 });
+
+    // Thời hạn công nợ quyết định nợ quá hạn và KPI: chỉ quản trị hệ thống đặt.
+    if (paymentTermType && !isSystemAdmin(session)) throw new ForbiddenError("Chỉ quản trị hệ thống được đặt thời hạn công nợ");
 
     // NVKD tạo khách thì tự là người phụ trách; chỉ ADMIN được chọn NVKD khác.
     const salesEmployeeId = session.user.role === "ADMIN" ? parsed.data.salesEmployeeId : session.user.id;
