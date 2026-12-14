@@ -1,7 +1,7 @@
-import { QuoteOverview } from "@/components/quotes/QuoteOverview";
+import { QuoteTabs } from "@/components/quotes/QuoteTabs";
 import { FileText } from "lucide-react";
 
-export default function QuotesPage() {
+export default function QuotesPage({ searchParams }: { searchParams: { tab?: string } }) {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -15,7 +15,7 @@ export default function QuotesPage() {
           </p>
         </div>
       </div>
-      <QuoteOverview />
+      <QuoteTabs initialTab={searchParams.tab === "hop-tuan" ? "hop-tuan" : "list"} />
     </div>
   );
 }
