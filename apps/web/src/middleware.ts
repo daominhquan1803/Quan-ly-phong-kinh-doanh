@@ -68,6 +68,6 @@ export const config = {
   // Chrome nhận về trang HTML redirect thay vì JSON/JS thật, làm app không cài lên máy được.
   // api/zalo/webhook: Zalo gọi vào, tự xác thực bằng header X-Bot-Api-Secret-Token.
   matcher: [
-    "/((?!api/auth|api/internal|api/zalo/webhook|_next/static|_next/image|favicon.ico|icon.svg|logo|images|manifest.json|sw.js|icons).*)",
+    "/((?!api/auth|api/internal|api/sally/|api/zalo/webhook|_next/static|_next/image|favicon.ico|icon.svg|logo|images|manifest.json|sw.js|icons).*)",
   ],
 };

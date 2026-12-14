@@ -26,6 +26,7 @@ import {
   HeartHandshake,
   Star,
   CalendarCheck,
+  ListTodo,
 } from "lucide-react";
 import { SidebarBanner } from "./SidebarBanner";
 import "@/components/ux/lucian.css";
@@ -35,7 +36,8 @@ import "@/components/ux/lucian.css";
 export const NAV_ITEMS = [
   { href: "/", label: "Tổng quan", icon: LayoutDashboard, adminOnly: false, group: null as string | null },
   { href: "/week-plan", label: "Kế hoạch làm việc tuần", icon: ClipboardList, adminOnly: false, group: "Làm việc hằng ngày" },
-  { href: "/hop-tuan", label: "Họp tuần", icon: CalendarCheck, adminOnly: false, group: "Làm việc hằng ngày" },
+  { href: "/giao-viec", label: "Giao việc", icon: ListTodo, adminOnly: false, group: "Làm việc hằng ngày" },
+  { href: "/hop-tuan", label: "Họp tuần",icon: CalendarCheck, adminOnly: false, group: "Làm việc hằng ngày" },
   { href: "/cham-soc", label: "Chăm sóc khách", icon: HeartHandshake, adminOnly: false, group: "Làm việc hằng ngày" },
   { href: "/khach-trong-diem", label: "Khách trọng điểm", icon: Star, adminOnly: false, group: "Làm việc hằng ngày" },
   { href: "/business-trips", label: "Đăng ký đi công tác", icon: Briefcase, adminOnly: false, group: "Làm việc hằng ngày" },
@@ -69,6 +71,14 @@ export function Sidebar({ role, accessLevel }: { role?: "ADMIN" | "SALES"; acces
   const pathname = usePathname();
   const visible = NAV_ITEMS.filter((item) => canSeeNavItem(item, role, accessLevel));
   const [rail, setRail] = useState(false);
+  // Số đỏ ở "Giao việc": nhân viên = quá hạn + bị trả lại; trưởng phòng = chờ duyệt. Cập nhật khi đổi trang.
+  const [taskBadge, setTaskBadge] = useState(0);
+  useEffect(() => {
+    fetch("/api/tasks/stats?badge=1")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => setTaskBadge(j?.count ?? 0))
+      .catch(() => undefined);
+  }, [pathname]);
   const nav = useRef<HTMLElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
 
@@ -157,6 +167,9 @@ export function Sidebar({ role, accessLevel }: { role?: "ADMIN" | "SALES"; acces
                 <Link href={item.href} className="u417-it" aria-current={active ? "page" : undefined} title={rail ? item.label : undefined}>
                   <Icon aria-hidden="true" />
                   <span className="u417-lb">{item.label}</span>
+                  {item.href === "/giao-viec" && taskBadge > 0 && (
+                    <span className="u417-lb ml-auto rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">{taskBadge}</span>
+                  )}
                 </Link>
               </div>
             );

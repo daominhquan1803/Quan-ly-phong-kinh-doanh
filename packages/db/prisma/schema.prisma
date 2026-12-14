@@ -190,6 +190,8 @@ model User {
   careSpotChecks         CareSpotCheck[]             @relation("CareSpotCheckBy")
   newCustomers           NewCustomer[]               @relation("NewCustomerEmployee")
   newCustomerNotes       NewCustomerNote[]           @relation("NewCustomerNoteAuthor")
+  tasksAssigned          Task[]                      @relation("TaskAssignee")
+  tasksCreated           Task[]                      @relation("TaskCreatedBy")
 
   @@map("users")
 }
@@ -684,6 +686,7 @@ model Customer {
   contacts           CustomerContact[]
   keyGoals           KeyGoal[]
   keyActions         KeyAction[]
+  tasks              Task[]
   keyIssues          KeyIssue[]
   keyNotes           KeyNote[]
   keyPurchaseAliases KeyPurchaseAlias[]
@@ -1665,6 +1668,146 @@ enum NotificationType {
   CARE_DUE_DAILY // 8h: NVKD hôm nay cần chạm những khách nào (lịch chăm sóc theo hạng khách)
   CARE_ESCALATION // gửi ngay cho trưởng phòng: khách A quá hạn, nguy cơ cao không ai chạm, vấn đề mở lâu, mất khách, NVKD không ghi
   CARE_WEEKLY // sáng thứ 2: tổng kết chăm sóc tuần trước cho trưởng phòng
+  TASK_ASSIGNED // Giao việc: người làm
+  TASK_DUE_SOON
+  TASK_OVERDUE
+  TASK_RETURNED
+  TASK_OVERDUE_MANAGER // trưởng phòng, gộp 8h sáng
+  TASK_REVIEW_PENDING // trưởng phòng
+}
+
+// ---------- Giao việc (docs/superpowers/specs/2026-12-14-giao-viec-design.md) ----------
+// "Quá hạn" không lưu: đang NEW/IN_PROGRESS/RETURNED và đã qua dueAt.
+enum TaskStatus {
+  NEW
+  IN_PROGRESS
+  SUBMITTED
+  APPROVED
+  RETURNED
+  CANCELLED
+}
+
+enum TaskType {
+  CARE
+  DEBT
+  QUOTE
+  QC
+  LEAD
+  OTHER
+}
+
+enum TaskPriority {
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum TaskSource {
+  MANAGER
+  SALLY
+}
+
+enum PhotoDateFlag {
+  OK
+  STALE
+  UNKNOWN
+}
+
+model Task {
+  id            String       @id @default(cuid())
+  title         String
+  description   String?
+  criteria      String
+  type          TaskType
+  priority      TaskPriority @default(NORMAL)
+  source        TaskSource   @default(MANAGER)
+  status        TaskStatus   @default(NEW)
+  assigneeId    String
+  assignee      User         @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  createdById   String
+  createdBy     User         @relation("TaskCreatedBy", fields: [createdById], references: [id])
+  customerId    String?
+  customer      Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  dueAt         DateTime
+  externalId    String?      @unique
+  submittedAt   DateTime?
+  approvedAt    DateTime?
+  dueSoonSentAt DateTime?
+  overdueSentOn String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  reports       TaskReport[]
+  events        TaskEvent[]
+
+  @@index([assigneeId, status])
+  @@index([status, dueAt])
+  @@map("tasks")
+}
+
+model TaskReport {
+  id           String     @id @default(cuid())
+  taskId       String
+  task         Task       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId     String
+  result       String
+  amount       Decimal?   @db.Decimal(18, 0)
+  links        String[]   @default([])
+  createdAt    DateTime   @default(now())
+  approved     Boolean?
+  reviewNote   String?
+  reviewedById String?
+  reviewedAt   DateTime?
+  files        TaskFile[]
+
+  @@index([taskId])
+  @@map("task_reports")
+}
+
+model TaskFile {
+  id         String         @id @default(cuid())
+  reportId   String?
+  report     TaskReport?    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  uploaderId String
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  data       Bytes
+  takenDate  String? // "YYYY-MM-DD"
+  dateFlag   PhotoDateFlag? // null = không phải ảnh, hoặc chưa gửi báo cáo
+  createdAt  DateTime       @default(now())
+
+  @@index([reportId])
+  @@index([uploaderId, reportId])
+  @@map("task_files")
+}
+
+model TaskEvent {
+  id         String      @id @default(cuid())
+  taskId     String
+  task       Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actorId    String?
+  actorLabel String
+  action     String
+  fromStatus TaskStatus?
+  toStatus   TaskStatus?
+  note       String?
+  createdAt  DateTime    @default(now())
+
+  @@index([taskId, createdAt])
+  @@map("task_events")
+}
+
+model ApiAccessLog {
+  id        String   @id @default(cuid())
+  client    String
+  method    String
+  path      String
+  status    Int
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([client, createdAt])
+  @@map("api_access_logs")
 }
 
 // Kiểu mua của khách: REGULAR = đặt đều đặn (chấm theo nhịp đặt hàng); SEASONAL = mua theo vụ (vd 1 năm 1 lần vào

@@ -22,6 +22,7 @@ import { runLeadSheetSync } from "./sync/leadSheet";
 import { runCarePhotoCleanup } from "./notifications/carePhotoCleanup";
 import { runCustomerReportSnapshot } from "./notifications/customerReportSnapshot";
 import { isZaloConfigured } from "./zalo";
+import { runTaskReminders } from "./notifications/taskReminder";
 import { logger } from "./logger";
 
 const PORT = Number(process.env.WORKER_PORT || 4001);
@@ -181,6 +182,15 @@ async function main() {
     "*/15 * * * *",
     () => {
       runCareEscalations().catch((err) => logger.error("Lỗi cảnh báo chăm sóc:", err));
+    },
+    { timezone: NOTIFY_CRON_TIMEZONE }
+  );
+
+  // Giao việc: nhắc còn 24h / quá hạn / tin gộp cho trưởng phòng (hàm tự giới hạn khung giờ).
+  cron.schedule(
+    "*/15 * * * *",
+    () => {
+      runTaskReminders().catch((err) => logger.error("Lỗi nhắc Giao việc:", err));
     },
     { timezone: NOTIFY_CRON_TIMEZONE }
   );
