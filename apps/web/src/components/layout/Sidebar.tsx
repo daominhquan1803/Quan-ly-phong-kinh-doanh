@@ -25,6 +25,7 @@ import {
   ClipboardCheck,
   HeartHandshake,
   Star,
+  CalendarCheck,
 } from "lucide-react";
 import { SidebarBanner } from "./SidebarBanner";
 import "@/components/ux/lucian.css";
@@ -34,6 +35,7 @@ import "@/components/ux/lucian.css";
 export const NAV_ITEMS = [
   { href: "/", label: "Tổng quan", icon: LayoutDashboard, adminOnly: false, group: null as string | null },
   { href: "/week-plan", label: "Kế hoạch làm việc tuần", icon: ClipboardList, adminOnly: false, group: "Làm việc hằng ngày" },
+  { href: "/hop-tuan", label: "Họp tuần", icon: CalendarCheck, adminOnly: false, group: "Làm việc hằng ngày" },
   { href: "/cham-soc", label: "Chăm sóc khách", icon: HeartHandshake, adminOnly: false, group: "Làm việc hằng ngày" },
   { href: "/khach-trong-diem", label: "Khách trọng điểm", icon: Star, adminOnly: false, group: "Làm việc hằng ngày" },
   { href: "/business-trips", label: "Đăng ký đi công tác", icon: Briefcase, adminOnly: false, group: "Làm việc hằng ngày" },

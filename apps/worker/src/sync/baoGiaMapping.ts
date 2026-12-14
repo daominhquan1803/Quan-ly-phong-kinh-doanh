@@ -50,7 +50,7 @@ export function quoteAmounts(items: AppQuoteItem[]): { amountL1: number | null; 
 export function mapAppStatus(status: string, finalResult: string | null): MappedQuoteStatus {
   if (finalResult === "CHOT_PO" || status === "DA_CHOT_PO") return "WON";
   if (status === "DA_HUY" || (finalResult != null && LOST_RESULTS.has(finalResult))) return "LOST";
-  if (status === "CHO_BAO_GIA" || status === "DANG_TINH_GIA") return "NOT_QUOTED";
+  if (status === "CHO_BAO_GIA" || status === "DANG_TINH_GIA" || status === "CHO_BO_SUNG_THONG_TIN") return "NOT_QUOTED";
   return "NEGOTIATING";
 }
 
@@ -77,7 +77,35 @@ export interface AppQuoteRow {
   customerAddress: string | null;
   salesUsername: string;
   pkhName: string | null;
+  quotedL1At?: number | null;
+  quotedL2At?: number | null;
+  quotedL3At?: number | null;
+  completedAt?: number | null;
+  lostReasonCategory?: string | null;
+  lostReason?: string | null;
 }
+
+export interface AppHistoryRow {
+  id: string;
+  code: string;
+  action: string;
+  actorName: string;
+  createdAt: number;
+}
+
+// Hành động trong QuoteHistory làm đơn đổi bước (app báo giá không lưu từ/sang trạng thái).
+const STAGE_ACTIONS = new Set([
+  "TAO_DON", "TIEP_NHAN", "BAO_GIA_L1", "BAO_GIA_TRUONG_PHONG", "DUYET_GIA", "YEU_CAU_TINH_LAI", "HOI_THEM_THONG_TIN",
+  "BO_SUNG_THONG_TIN", "PHAN_HOI_L1", "PHAN_HOI_L2", "CAP_NHAT_HOI_GIA_DA_BAO", "BAO_GIA_L2", "BAO_GIA_L3", "CHOT_PO",
+  "HUY_DON", "MO_LAI_DON",
+]);
+
+/** Thời điểm vào bước hiện tại = hành động đổi bước mới nhất; chưa có lịch sử thì lấy ngày tạo. */
+export function stageSinceOf(row: AppQuoteRow, history: AppHistoryRow[]): Date {
+  return new Date(history.reduce((max, h) => (STAGE_ACTIONS.has(h.action) && h.createdAt > max ? h.createdAt : max), row.requestedAt));
+}
+
+const date = (ms: number | null | undefined): Date | null => (ms == null ? null : new Date(ms));
 
 export interface AppQuoteItem {
   itemName: string;
@@ -101,7 +129,12 @@ const join = (parts: (string | null)[], sep = "; "): string | null => clip(parts
  * `assigneeCodeFor(username)` trả mã "Phụ trách" chuẩn của hệ thống (User.quoteAssigneeCode, vd "TAN.DV") để điểm
  * "Số báo giá mới" của Kế hoạch tuần khớp đúng nhân viên; không khớp ai thì dùng tên đăng nhập viết hoa.
  */
-export function mapAppQuote(row: AppQuoteRow, items: AppQuoteItem[], assigneeCodeFor: (username: string) => string) {
+export function mapAppQuote(
+  row: AppQuoteRow,
+  items: AppQuoteItem[],
+  assigneeCodeFor: (username: string) => string,
+  history: AppHistoryRow[] = []
+) {
   const at = vnDateParts(row.requestedAt);
   const units = Array.from(new Set(items.map((i) => i.unit).filter(Boolean)));
   return {
@@ -109,6 +142,13 @@ export function mapAppQuote(row: AppQuoteRow, items: AppQuoteItem[], assigneeCod
     sourceCode: row.code,
     sourceUpdatedAt: new Date(row.updatedAt),
     requestedAt: new Date(row.requestedAt),
+    quotedL1At: date(row.quotedL1At),
+    quotedL2At: date(row.quotedL2At),
+    quotedL3At: date(row.quotedL3At),
+    completedAt: date(row.completedAt),
+    stageSince: stageSinceOf(row, history),
+    lostReasonApp: row.lostReasonCategory ?? null,
+    lostNoteApp: clip(row.lostReason, 1000),
     statusRaw: row.status,
     finalResult: row.finalResult,
     status: mapAppStatus(row.status, row.finalResult),

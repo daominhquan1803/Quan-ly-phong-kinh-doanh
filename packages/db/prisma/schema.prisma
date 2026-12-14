@@ -96,6 +96,7 @@ enum QuoteStatus {
 // ---------- Core ----------
 
 model User {
+  quoteFollowUps        QuoteRequest[]      @relation("QuoteNextOwner")
   orderConfirmations    OrderConfirmation[] @relation("OrderConfirmedBy")
   id                    String              @id @default(cuid())
   email                 String              @unique
@@ -906,12 +907,41 @@ model QuoteRequest {
   syncedAt           DateTime    @default(now())
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
+  // Feedback loop tuần (kế hoạch 2026-12-14). Nhóm chép từ app báo giá:
+  quotedL1At         DateTime?
+  quotedL2At         DateTime?
+  quotedL3At         DateTime?
+  completedAt        DateTime?
+  stageSince         DateTime? // thời điểm vào bước hiện tại, suy từ QuoteHistory
+  lostReasonApp      String? // mã lý do thua gốc của app báo giá
+  lostNoteApp        String?
+  // Nhóm do CRM giữ — đồng bộ không ghi đè (chỉ xoá lostReason/lostNote khi đơn không còn thua):
+  nextAction         String?
+  nextActionAt       DateTime?
+  nextOwnerId        String?
+  nextOwner          User?       @relation("QuoteNextOwner", fields: [nextOwnerId], references: [id], onDelete: SetNull)
+  followUpAt         DateTime? // lần cuối ghi việc tiếp theo
+  lostReason         String? // mã trong LOST_REASONS (lib/new-customer.ts)
+  lostNote           String?
 
   @@unique([sourceApp, sourceCode])
   @@index([year, month])
   @@index([status])
   @@index([assigneeRaw])
   @@map("quote_requests")
+}
+
+// Lịch sử hành động của báo giá, chép từ QuoteHistory của app báo giá (không chép phần mô tả vì có giá và nội dung khách).
+model QuoteStageEvent {
+  id         String   @id @default(cuid())
+  sourceId   String   @unique // QuoteHistory.id bên app báo giá
+  sourceCode String
+  action     String
+  actorName  String
+  at         DateTime
+
+  @@index([sourceCode, at])
+  @@map("quote_stage_events")
 }
 
 // Phân tích khách hỏi giá bằng Perplexity (worker/src/sync/customerAnalysis.ts, anh Quân chốt 23/11/2026). Khoá theo tên công ty

@@ -10,6 +10,7 @@ import { FilterInput, SortableTh, toggleSort, type SortState } from "@/component
 import { RefreshCw, CheckCircle2, XCircle, AlertTriangle, X, Sparkles } from "lucide-react";
 import { CHART_TOOLTIP_STYLE } from "@/components/dashboard/chart-theme";
 import { QuoteAnalysisPanel, type QuoteAnalysis } from "./QuoteAnalysisPanel";
+import { FollowUpButton } from "./FollowUpButton";
 
 type QuoteStatus = "WON" | "NEGOTIATING" | "LOST" | "NOT_QUOTED";
 
@@ -56,6 +57,9 @@ interface QuoteRow {
   note: string | null;
   status: QuoteStatus;
   analysis: QuoteAnalysis | null; // gợi ý AI về khách (Perplexity), null = chưa phân tích
+  sourceApp: string;
+  nextAction: string | null;
+  nextActionAt: string | null;
 }
 interface SyncLog {
   status: "RUNNING" | "SUCCESS" | "FAILED";
@@ -460,12 +464,13 @@ export function QuoteOverview() {
                 <th className="text-left font-medium px-4 py-3">SL / ĐVT</th>
                 <th className="text-left font-medium px-4 py-3">Nhân viên báo giá</th>
                 <th className="text-left font-medium px-4 py-3">Trạng thái</th>
+                <th className="text-left font-medium px-4 py-3">Việc tiếp theo</th>
               </tr>
               <tr className="bg-black/30 border-t border-white/5">
                 <th colSpan={3} className="px-4 py-2 font-normal">
                   <FilterInput value={q} onChange={setQ} placeholder="Tìm khách hàng, mặt hàng, phụ trách..." />
                 </th>
-                <th colSpan={4} className="px-4 py-2 text-right">
+                <th colSpan={5} className="px-4 py-2 text-right">
                   {hasActiveFilter && (
                     <button onClick={() => setQ("")} className="inline-flex items-center gap-1 text-xs text-alert hover:underline">
                       <X className="h-3 w-3" /> Xoá lọc
@@ -477,7 +482,7 @@ export function QuoteOverview() {
             <tbody className="divide-y divide-white/5">
               {listLoading && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                     <div className="inline-flex items-center gap-2">
                       <Skeleton label="Đang tải danh sách báo giá..." rows={5} />
                     </div>
@@ -486,7 +491,7 @@ export function QuoteOverview() {
               )}
               {!listLoading && visibleRows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted2">
+                  <td colSpan={8} className="px-4 py-8 text-center text-muted2">
                     {hasActiveFilter ? "Không tìm thấy báo giá phù hợp." : "Chưa có báo giá nào trong tháng này."}
                   </td>
                 </tr>
@@ -523,10 +528,24 @@ export function QuoteOverview() {
                       {STATUS_LABEL[r.status]}
                     </span>
                   </td>
+                  <td className="px-4 py-2.5 max-w-xs">
+                    {r.sourceApp === "BAOGIA_APP" && r.status !== "WON" ? (
+                      <>
+                        <FollowUpButton
+                          quoteId={r.id}
+                          label={r.status === "LOST" ? "Lý do thua" : r.nextAction ?? "+ Ghi việc tiếp theo"}
+                          onSaved={() => queryClient.invalidateQueries({ queryKey: ["quotes-list"] })}
+                        />
+                        {r.status !== "LOST" && r.nextActionAt && <div className="text-muted2">{formatDateVN(r.nextActionAt)}</div>}
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                 </tr>
                 {r.analysis && expandedId === r.id && (
                   <tr>
-                    <td colSpan={7} className="p-0">
+                    <td colSpan={8} className="p-0">
                       <QuoteAnalysisPanel a={r.analysis} />
                     </td>
                   </tr>

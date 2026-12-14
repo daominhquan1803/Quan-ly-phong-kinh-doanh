@@ -24,6 +24,10 @@ export const LOST_REASONS = {
   NO_RESPONSE: "Khách không phản hồi",
   NO_NEED: "Chưa có nhu cầu",
   NOT_TARGET: "Không đúng đối tượng",
+  // 3 mã thêm cho báo giá (kế hoạch 2026-12-14) — dùng chung 1 danh sách lý do thua.
+  COMPETITOR_CHEAPER: "Đối thủ rẻ hơn",
+  SPEC_CHANGED: "Khách đổi mẫu",
+  OTHER: "Khác",
 } as const;
 export type LostReason = keyof typeof LOST_REASONS;
 

@@ -10,6 +10,9 @@ const h = vi.hoisted(() => {
     transaction: vi.fn(async (ops: unknown[]) => ops),
     logCreate: vi.fn(),
     logUpdate: vi.fn(),
+    events: vi.fn(async () => [] as { sourceId: string }[]),
+    eventCreate: vi.fn((args: unknown) => ({ eventCreate: args })),
+    eventDelete: vi.fn((args: unknown) => ({ eventDelete: args })),
   };
 });
 
@@ -18,6 +21,7 @@ vi.mock("@hoanggia/db", () => ({
     user: { findMany: h.users },
     quoteRequest: { findMany: h.existing, upsert: h.upsert, deleteMany: h.deleteMany },
     syncLog: { create: h.logCreate, update: h.logUpdate },
+    quoteStageEvent: { findMany: h.events, createMany: h.eventCreate, deleteMany: h.eventDelete },
     $transaction: h.transaction,
   },
   QuoteStatus: {},
@@ -151,7 +155,7 @@ describe("runBaoGiaAppSync", () => {
     const same = baseRow({ code: "BG-26-0900" });
     const changed = baseRow({ code: "BG-26-0901", updatedAt: msVN("2026-10-13") });
     h.existing.mockResolvedValue([
-      { sourceCode: "BG-26-0900", sourceUpdatedAt: new Date(same.updatedAt) },
+      { sourceCode: "BG-26-0900", sourceUpdatedAt: new Date(same.updatedAt), stageSince: new Date(same.requestedAt) },
       { sourceCode: "BG-26-0901", sourceUpdatedAt: new Date(msVN("2026-10-12")) },
       { sourceCode: "BG-26-0777", sourceUpdatedAt: new Date(msVN("2026-10-11")) }, // không còn trong app
     ]);
@@ -172,11 +176,27 @@ describe("runBaoGiaAppSync", () => {
 
   it("cron không có thay đổi: không ghi DB, không ghi SyncLog", async () => {
     const row = baseRow();
-    h.existing.mockResolvedValue([{ sourceCode: row.code, sourceUpdatedAt: new Date(row.updatedAt) }]);
+    h.existing.mockResolvedValue([{ sourceCode: row.code, sourceUpdatedAt: new Date(row.updatedAt), stageSince: new Date(row.requestedAt) }]);
     const r = await runBaoGiaAppSync("CRON", readOf([row]));
     expect(r).toMatchObject({ status: "SUCCESS", recordsSynced: 0 });
     expect(h.transaction).not.toHaveBeenCalled();
     expect(h.logCreate).not.toHaveBeenCalled();
+  });
+
+  it("lịch sử: stageSince lấy hành động đổi bước mới nhất, event mới được ghi; đơn mở lại thì xoá lý do thua của CRM", async () => {
+    const row = baseRow();
+    const ev = (id: string, action: string, at: number) => ({ id, code: row.code, action, actorName: "A", createdAt: at });
+    const history = [ev("h1", "BAO_GIA_L1", msVN("2026-10-13")), ev("h2", "CAP_NHAT_DIA_CHI", msVN("2026-10-15"))];
+    h.events.mockResolvedValueOnce([{ sourceId: "h1" }]);
+    await runBaoGiaAppSync("MANUAL", () => ({ rows: [row], items: new Map(), history }));
+    const args = h.upsert.mock.calls[0][0] as { create: { stageSince: Date }; update: { lostReason: null } };
+    expect(args.create.stageSince).toEqual(new Date(msVN("2026-10-13")));
+    expect(args.update.lostReason).toBeNull();
+    expect(h.eventCreate).toHaveBeenCalledWith(expect.objectContaining({ data: [expect.objectContaining({ sourceId: "h2" })] }));
+  });
+
+  it("CHO_BO_SUNG_THONG_TIN chưa có giá -> NOT_QUOTED", () => {
+    expect(mapAppStatus("CHO_BO_SUNG_THONG_TIN", "DANG_THEO")).toBe("NOT_QUOTED");
   });
 
   it("THẤT BẠI: đọc file lỗi -> FAILED + ghi log lỗi, không đụng dữ liệu", async () => {
