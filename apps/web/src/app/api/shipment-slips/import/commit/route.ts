@@ -2,14 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma, applyShipmentSlipDeliveries } from "@hoanggia/db";
 import { parseShipmentSlipsWithMapping } from "@/lib/shipment-slip-parser";
 import { ShipmentSlipFieldKey, getMissingRequiredShipmentSlipFields } from "@/lib/shipment-slip-fields";
-import { requireSession, UnauthorizedError } from "@/lib/rbac";
+import { requireAdmin, UnauthorizedError, ForbiddenError } from "@/lib/rbac";
 import { diffShipmentSlip, slipInfoChanged } from "@/lib/shipment-slip-diff";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await requireSession();
+    const session = await requireAdmin();
 
     const formData = await req.formData();
     const file = formData.get("file");
@@ -204,6 +204,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: err.message }, { status: 401 });
+    if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 });
     console.error("shipment-slips/import/commit error", err);
     return NextResponse.json({ error: "Import phiếu đi hàng thất bại. Vui lòng kiểm tra lại file." }, { status: 400 });
   }

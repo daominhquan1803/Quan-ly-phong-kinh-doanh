@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { saveShipmentSlipImage, saveShipmentSlipTextFile, readResizedAsBase64, isTextFile, UploadTooLargeError } from "@/lib/storage";
 import { extractShipmentSlipFromImage, extractShipmentSlipFromText } from "@/lib/anthropic";
-import { requireSession, UnauthorizedError } from "@/lib/rbac";
+import { requireAdmin, UnauthorizedError, ForbiddenError } from "@/lib/rbac";
 import { checkRateLimit, RateLimitError } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await requireSession();
+    const session = await requireAdmin();
     checkRateLimit(`ocr:${session.user.id}`, 20, 60_000); // tối đa 20 file/phút/người dùng
 
     const formData = await req.formData();
@@ -64,6 +64,7 @@ export async function POST(req: NextRequest) {
     }
   } catch (err) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: err.message }, { status: 401 });
+    if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 });
     if (err instanceof UploadTooLargeError) return NextResponse.json({ error: err.message }, { status: 413 });
     if (err instanceof RateLimitError) return NextResponse.json({ error: err.message }, { status: 429 });
     console.error("shipment-slips/ocr error", err);

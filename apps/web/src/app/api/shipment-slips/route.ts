@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@hoanggia/db";
-import { requireSession, UnauthorizedError } from "@/lib/rbac";
+import { requireAdmin, requireSession, UnauthorizedError, ForbiddenError } from "@/lib/rbac";
 import { createShipmentSlipSchema } from "@/lib/validation/shipment-slip";
 import { slipItemMatch, slipSearchWhere } from "@/lib/shipment-slip-search";
 import { slipScopeWhere } from "@/lib/shipment-slip-scope";
@@ -47,7 +47,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await requireSession();
+    // Phiếu đi hàng tạo ra doanh số: chỉ Admin kinh doanh/quản trị ghi, NVKD chỉ xem.
+    const session = await requireAdmin();
     const body = await req.json();
     const parsed = createShipmentSlipSchema.safeParse(body);
     if (!parsed.success) {
@@ -99,6 +100,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ slip }, { status: 201 });
   } catch (err) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: err.message }, { status: 401 });
+    if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 });
     console.error("shipment-slips POST error", err);
     return NextResponse.json({ error: "Không lưu được phiếu đi hàng" }, { status: 500 });
   }

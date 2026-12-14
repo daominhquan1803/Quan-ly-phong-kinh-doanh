@@ -141,6 +141,7 @@ export function SlipTable({ isAdmin }: { isAdmin: boolean }) {
               <span>{syncing ? "Đang khớp lại..." : "Khớp lại phiếu với PO"}</span>
             </button>
           )}
+          {isAdmin && (<>
           <Link
             href="/shipment-slips/import"
             className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-brandRed-600 to-brandRed-700 px-4 py-2 text-xs font-bold text-white shadow-[0_0_20px_rgba(200,16,46,0.35)] hover:from-brandRed-700 hover:to-brandRed-800 transition-all"
@@ -156,6 +157,7 @@ export function SlipTable({ isAdmin }: { isAdmin: boolean }) {
             <Camera className="h-3.5 w-3.5" />
             <span>Chụp ảnh / AI đọc phiếu</span>
           </Link>
+          </>)}
         </div>
       </div>
 

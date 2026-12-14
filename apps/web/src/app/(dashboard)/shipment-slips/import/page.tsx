@@ -7,6 +7,7 @@ import Link from "next/link";
 export default async function ShipmentSlipsImportPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
+  if (session.user.role !== "ADMIN") redirect("/shipment-slips");
 
   return (
     <div className="space-y-6 max-w-4xl">

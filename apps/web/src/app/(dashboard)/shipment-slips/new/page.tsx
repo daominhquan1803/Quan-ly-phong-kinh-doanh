@@ -1,8 +1,13 @@
 import { UploadReviewForm } from "@/components/shipment-slips/UploadReviewForm";
 import { Camera } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
 
-export default function NewShipmentSlipPage() {
+export default async function NewShipmentSlipPage() {
+  const session = await auth();
+  if (session?.user?.role !== "ADMIN") redirect("/shipment-slips");
+
   return (
     <div className="space-y-6 max-w-6xl">
       <div className="border-b border-white/10 pb-5">
