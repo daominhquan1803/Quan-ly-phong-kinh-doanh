@@ -28,6 +28,7 @@ const DEBT_CODE_ALIASES: Record<string, string> = {
   "HYX INDUSTRIAL": "INDUSTRIAL",
   "SAMSUNG VN": "SAMSUNGELECTRONICS",
   ZONSEN: "ZONGSHEN",
+  NAMSONPHUTHO: "NAMSONPT", // file hoá đơn T10/2026 ghi mã khác file công nợ gốc và Tiền về
 };
 
 export function debtCustomerCode(raw: string | null | undefined): string {
