@@ -17,6 +17,14 @@ const BAO_GIA_DB_PATH = process.env.BAO_GIA_DB_PATH;
 // Chỉ lấy báo giá của phòng kinh doanh mình quản lý (cùng nguyên tắc với bản Google Sheet: chỉ PKD1).
 const BAO_GIA_DEPARTMENT = process.env.BAO_GIA_DEPARTMENT || "PKD1";
 
+// App báo giá ghi ngày lịch sử dạng mili giây hoặc chuỗi "YYYY-MM-DD HH:MM:SS" (mặc định SQLite, giờ UTC).
+export function toMs(v: unknown): number {
+  if (typeof v !== "string") return v == null ? NaN : Number(v);
+  if (/^\d+$/.test(v)) return Number(v);
+  const iso = v.replace(" ", "T");
+  return Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : iso + "Z");
+}
+
 export function isBaoGiaAppConfigured(): boolean {
   return !!BAO_GIA_DB_PATH;
 }
@@ -119,7 +127,9 @@ export function readBaoGiaApp(
          WHERE r.requestedAt >= ? AND d.code = ?`
       )
       .all(fromMs, department)
-      .map((h) => ({ id: String(h.id), code: String(h.code), action: String(h.action), actorName: String(h.actorName ?? ""), createdAt: Number(h.createdAt) }));
+      .map((h) => ({ id: String(h.id), code: String(h.code), action: String(h.action), actorName: String(h.actorName ?? ""), createdAt: toMs(h.createdAt) }))
+      // Dòng lịch sử có ngày không đọc được thì bỏ, không để hỏng cả lượt đồng bộ.
+      .filter((h) => Number.isFinite(h.createdAt));
     return { rows, items: new Map(rows.map((r) => [r.code, items.get(r.id) ?? []])), history };
   } finally {
     db.close();
