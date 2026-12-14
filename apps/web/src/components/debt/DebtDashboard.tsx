@@ -86,7 +86,7 @@ function pct(n: number): string {
   return `${(n * 100).toFixed(1)}%`;
 }
 
-export function DebtDashboard({ isAdmin }: { isAdmin: boolean }) {
+export function DebtDashboard({ isAdmin, canEditTerm }: { isAdmin: boolean; canEditTerm: boolean }) {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<DebtTab>("debt");
   // "NO_SCHEDULE" = còn nợ nhưng NVKD chưa điền ngày dự kiến thanh toán (chưa có lịch thanh toán).
@@ -925,7 +925,7 @@ export function DebtDashboard({ isAdmin }: { isAdmin: boolean }) {
                     )}
                   </td>
                   <td className="px-4 py-2.5 font-mono">
-                    {isAdmin ? (
+                    {canEditTerm ? (
                       <input
                         type="date"
                         defaultValue={toDateInputValueVN(r.dueDate)}

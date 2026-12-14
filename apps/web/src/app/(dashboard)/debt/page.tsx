@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { isSystemAdmin } from "@/lib/rbac";
 import { DebtDashboard } from "@/components/debt/DebtDashboard";
 import { DollarSign } from "lucide-react";
 
@@ -15,7 +16,7 @@ export default async function DebtPage() {
           <p className="text-xs text-muted2">Theo dõi hạn nợ, dòng tiền về thực tế, nhắc nợ khách hàng và kế hoạch thu hồi</p>
         </div>
       </div>
-      <DebtDashboard isAdmin={session?.user?.role === "ADMIN"} />
+      <DebtDashboard isAdmin={session?.user?.role === "ADMIN"} canEditTerm={isSystemAdmin(session)} />
     </div>
   );
 }

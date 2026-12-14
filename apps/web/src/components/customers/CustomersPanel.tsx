@@ -271,6 +271,7 @@ export function CustomersPanel({ isAdmin = true, canManage = false }: { isAdmin?
       ];
       if (json.skippedNoName > 0)
         parts.push(`bỏ qua ${json.skippedNoName} khách không tìm được tên (${json.noNameSamples.join(", ")})`);
+      if (json.termsIgnored) parts.push("cột thời hạn công nợ KHÔNG được áp dụng (chỉ quản trị hệ thống được đổi)");
       if (json.unrecognizedTermCount > 0)
         parts.push(
           `${json.unrecognizedTermCount} khách có thời hạn công nợ không nhận diện được (${json.unrecognizedTermSamples.join(", ")})`
@@ -723,6 +724,7 @@ export function CustomersPanel({ isAdmin = true, canManage = false }: { isAdmin?
               </label>
               <div className="flex gap-2">
                 <select
+                  disabled={!canManage}
                   value={form.paymentTermType}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -1074,6 +1076,7 @@ export function CustomersPanel({ isAdmin = true, canManage = false }: { isAdmin?
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <select
+                            disabled={!canManage}
                             value={edit.paymentTermType}
                             onChange={(e) =>
                               setEdit({ paymentTermType: e.target.value as PaymentTermType | "" })
@@ -1091,6 +1094,7 @@ export function CustomersPanel({ isAdmin = true, canManage = false }: { isAdmin?
                             <input
                               type="number"
                               min={0}
+                              disabled={!canManage}
                               placeholder={edit.paymentTermType === "DAYS_FROM_INVOICE" ? "ngày" : "N+"}
                               value={edit.paymentTermValue}
                               onChange={(e) => setEdit({ paymentTermValue: e.target.value })}
@@ -1141,7 +1145,7 @@ export function CustomersPanel({ isAdmin = true, canManage = false }: { isAdmin?
                           </>
                         )}
 
-                        {c.paymentTermType && (
+                        {canManage && c.paymentTermType && (
                           <button
                             onClick={() => handleRecompute(c.id)}
                             disabled={busyRow === c.id}
