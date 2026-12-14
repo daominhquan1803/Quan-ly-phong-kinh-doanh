@@ -6,6 +6,8 @@ import { LOST_REASONS } from "@/lib/new-customer";
 interface Info {
   canEdit: boolean;
   users: { id: string; name: string }[];
+  title: string;
+  product: string | null;
   status: string;
   nextAction: string | null;
   nextActionAt: string | null;
@@ -62,6 +64,10 @@ export function FollowUpButton({ quoteId, label, onSaved }: { quoteId: string; l
           className="w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-neutral-900 p-4 text-ink backdrop:bg-black/60"
         >
           <form onSubmit={save} className="space-y-3 text-xs">
+            <div>
+              <p className="font-semibold">{info.title}</p>
+              {info.product && <p className="text-muted2">{info.product}</p>}
+            </div>
             {info.status === "LOST" ? (
               <>
                 <label className="block space-y-1">

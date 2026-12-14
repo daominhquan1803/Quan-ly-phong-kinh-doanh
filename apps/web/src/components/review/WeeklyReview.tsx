@@ -11,6 +11,8 @@ interface Item {
   id: string;
   code: string | null;
   customerName: string;
+  product: string | null;
+  quantity: string;
   assignee: string;
   statusRaw: string | null;
   stageSince: string | null;
@@ -103,16 +105,24 @@ export function WeeklyReview() {
               <tbody className="divide-y divide-white/5">
                 {shown.map((i) => (
                   <tr key={i.id}>
-                    <td className={cn(TD, "font-medium text-ink")}>
+                    <td className={cn(TD, "min-w-[18rem] max-w-md font-medium text-ink")}>
                       {i.customerName}
-                      <div className="font-mono text-[10px] text-muted2">{i.code}</div>
+                      {i.product && (
+                        <div className="line-clamp-2 font-normal text-amber-200/90" title={i.product}>
+                          {i.product}
+                        </div>
+                      )}
+                      <div className="font-mono text-[10px] text-muted2">
+                        {i.code}
+                        {i.quantity && ` · SL: ${i.quantity}`}
+                      </div>
                     </td>
                     <td className={TD}>{i.assignee}</td>
                     <td className={cn(TD, "whitespace-nowrap")}>
                       {STAGE_LABEL[i.statusRaw ?? ""] ?? i.statusRaw}
                       <div className="text-muted2">{date(i.stageSince)}</div>
                     </td>
-                    <td className={cn(TD, "max-w-xs")}>
+                    <td className={cn(TD, "min-w-[11rem] max-w-xs")}>
                       <FollowUpButton
                         quoteId={i.id}
                         label={i.flags.includes("LOST_NO_REASON") ? "Chọn lý do thua" : i.nextAction ?? "+ Ghi việc tiếp theo"}

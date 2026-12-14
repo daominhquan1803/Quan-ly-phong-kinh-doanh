@@ -54,6 +54,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({
       canEdit,
       users,
+      title: [quote.sourceCode, quote.customerName].filter(Boolean).join(" · "),
+      product: quote.productInterest,
       status: quote.status,
       nextAction: quote.nextAction,
       nextActionAt: quote.nextActionAt,

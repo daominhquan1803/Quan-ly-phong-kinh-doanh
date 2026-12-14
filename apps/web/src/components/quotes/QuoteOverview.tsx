@@ -11,6 +11,16 @@ import { RefreshCw, CheckCircle2, XCircle, AlertTriangle, X, Sparkles } from "lu
 import { CHART_TOOLTIP_STYLE } from "@/components/dashboard/chart-theme";
 import { QuoteAnalysisPanel, type QuoteAnalysis } from "./QuoteAnalysisPanel";
 import { FollowUpButton } from "./FollowUpButton";
+import { LOST_REASONS } from "@/lib/new-customer";
+import { effectiveReason } from "@/lib/weekly-review";
+
+/** Đơn thua: hiện luôn lý do (CRM chọn, không thì lấy từ app báo giá) để khỏi điền lại. */
+function lostLabel(r: { lostReason: string | null; lostNote: string | null; lostReasonApp: string | null; lostNoteApp: string | null }) {
+  const reason = effectiveReason(r);
+  const note = r.lostReason ? r.lostNote : r.lostNoteApp;
+  if (reason !== "OTHER") return `Thua: ${LOST_REASONS[reason]}`;
+  return note?.trim() ? `Khác: ${note}` : "Chọn lý do thua";
+}
 
 type QuoteStatus = "WON" | "NEGOTIATING" | "LOST" | "NOT_QUOTED";
 
@@ -51,6 +61,10 @@ interface QuoteRow {
   customerField: string | null;
   customerType: string | null;
   productInterest: string | null;
+  lostReason: string | null;
+  lostNote: string | null;
+  lostReasonApp: string | null;
+  lostNoteApp: string | null;
   quantity: string | null;
   unit: string | null;
   pricingStaff: string | null;
@@ -533,7 +547,7 @@ export function QuoteOverview() {
                       <>
                         <FollowUpButton
                           quoteId={r.id}
-                          label={r.status === "LOST" ? "Lý do thua" : r.nextAction ?? "+ Ghi việc tiếp theo"}
+                          label={r.status === "LOST" ? lostLabel(r) : r.nextAction ?? "+ Ghi việc tiếp theo"}
                           onSaved={() => queryClient.invalidateQueries({ queryKey: ["quotes-list"] })}
                         />
                         {r.status !== "LOST" && r.nextActionAt && <div className="text-muted2">{formatDateVN(r.nextActionAt)}</div>}

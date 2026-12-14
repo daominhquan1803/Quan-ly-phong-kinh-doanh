@@ -28,6 +28,8 @@ export async function GET(req: NextRequest) {
         id: q.id,
         code: q.sourceCode,
         customerName: q.customerName,
+        product: q.productInterest,
+        quantity: [q.quantity, q.unit].filter(Boolean).join(" "),
         assignee: nameOf(q.assigneeRaw),
         statusRaw: q.statusRaw,
         stageSince: q.stageSince,
