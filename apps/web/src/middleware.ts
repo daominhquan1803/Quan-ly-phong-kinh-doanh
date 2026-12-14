@@ -19,13 +19,8 @@ export default auth((req) => {
   const isAdmin = user?.role === "ADMIN";
   const isApi = pathname.startsWith("/api/");
 
-  const isPublic = pathname === "/login";
-  if (isPublic) {
-    if (isLoggedIn && user?.accessLevel) {
-      return NextResponse.redirect(new URL("/", req.nextUrl));
-    }
-    return NextResponse.next();
-  }
+  // Trang đăng nhập tự chuyển người còn phiên hợp lệ về "/" (xem login/page.tsx).
+  if (pathname === "/login") return NextResponse.next();
 
   if (!isLoggedIn) {
     if (isApi) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
