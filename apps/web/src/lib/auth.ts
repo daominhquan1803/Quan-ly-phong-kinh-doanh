@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@hoanggia/db";
+import { isSessionCurrent, userStamp } from "./session-check";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   // Ứng dụng chạy sau reverse proxy (Traefik/Nginx) trên VPS, không phải Vercel
@@ -38,6 +39,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           name: user.name,
           role: user.role,
           accessLevel: user.accessLevel,
+          stamp: userStamp(user),
         };
       },
     }),
@@ -48,6 +50,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.id = user.id;
         token.role = (user as { role: "ADMIN" | "SALES" }).role;
         token.accessLevel = (user as { accessLevel: "FULL" | "OPERATOR" | "VIEWER" }).accessLevel;
+        token.stamp = (user as { stamp?: string }).stamp;
+      } else if (process.env.NEXT_RUNTIME !== "edge" && !(await isSessionCurrent(token))) {
+        // Kiểm lại ở mỗi request (middleware chạy edge, không gọi được DB). null = huỷ phiên.
+        return null;
       }
       return token;
     },

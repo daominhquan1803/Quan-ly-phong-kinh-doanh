@@ -1,8 +1,13 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { ShieldCheck, Sparkles } from "lucide-react";
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  // Chuyển người đã đăng nhập ở đây (không ở middleware): middleware không biết phiên đã bị thu hồi, sẽ lặp vô hạn.
+  if ((await auth())?.user) redirect("/");
+
   return (
     <div className="force-dark min-h-screen flex bg-[#090a0f] text-white relative overflow-hidden">
       {/* Background ambient lighting */}
