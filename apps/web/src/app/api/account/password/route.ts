@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 // được, nhưng bắt buộc nhập đúng mật khẩu hiện tại để xác nhận là chính chủ.
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Thiếu mật khẩu hiện tại"),
-  newPassword: z.string().min(6, "Mật khẩu mới tối thiểu 6 ký tự"),
+  newPassword: z.string().min(8, "Mật khẩu mới tối thiểu 8 ký tự"),
 });
 
 export async function PATCH(req: NextRequest) {

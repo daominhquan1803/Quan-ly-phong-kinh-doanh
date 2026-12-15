@@ -121,8 +121,8 @@ export function UsersPanel() {
   }
 
   async function handleSubmitResetPassword(userId: string) {
-    if (resetPasswordValue.trim().length < 6) {
-      setError("Mật khẩu tối thiểu 6 ký tự");
+    if (resetPasswordValue.trim().length < 8) {
+      setError("Mật khẩu tối thiểu 8 ký tự");
       return;
     }
     const ok = await patchUser(userId, { password: resetPasswordValue.trim() });
@@ -282,7 +282,7 @@ export function UsersPanel() {
               <div>
                 <label className="text-xs text-gray-400 block mb-1">Mật khẩu khởi tạo *</label>
                 <input
-                  placeholder="Tối thiểu 6 ký tự"
+                  placeholder="Tối thiểu 8 ký tự"
                   type="text"
                   value={form.password}
                   onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}

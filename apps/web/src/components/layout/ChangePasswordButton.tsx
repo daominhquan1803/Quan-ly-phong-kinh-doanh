@@ -75,7 +75,7 @@ export function ChangePasswordButton() {
             />
             <input
               type="password"
-              placeholder="Mật khẩu mới (tối thiểu 6 ký tự)"
+              placeholder="Mật khẩu mới (tối thiểu 8 ký tự)"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               className="input w-full"
