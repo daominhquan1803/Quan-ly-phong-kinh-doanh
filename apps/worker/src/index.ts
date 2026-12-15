@@ -1,4 +1,5 @@
 import cron from "node-cron";
+import { runDraftQcCheck } from "./sync/draftQcCheck";
 import { buildServer } from "./server";
 import { runAmisOrderSync, runPurchaseHistoryBackfillIfNeeded } from "./sync/amis";
 import { runAmisCustomerSync } from "./sync/amisCustomers";
@@ -153,7 +154,10 @@ async function main() {
     cron.schedule(
       "*/15 7-18 * * 1-6",
       () => {
-        runAmisOrderSync("CRON-NHANH", { light: true }).catch((err) => logger.error("Lỗi quét nhanh đơn hàng AMIS:", err));
+        runAmisOrderSync("CRON-NHANH", { light: true })
+          .catch((err) => logger.error("Lỗi quét nhanh đơn hàng AMIS:", err))
+          .then(() => runDraftQcCheck())
+          .catch((err) => logger.error("Lỗi kiểm tra QC đơn nháp:", err));
       },
       { timezone: AMIS_CRON_TIMEZONE }
     );

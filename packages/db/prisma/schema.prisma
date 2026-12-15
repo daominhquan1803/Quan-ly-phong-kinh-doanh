@@ -2358,3 +2358,30 @@ model NewCustomerNote {
   @@index([newCustomerId, createdAt])
   @@map("new_customer_notes")
 }
+
+/// Công tắc kiểm tra QC đơn nháp (1 dòng id="main"). enabled mặc định TẮT; dryRun mặc định BẬT = chỉ gửi người bật công tắc (anh Quân).
+model QcCheckSetting {
+  id          String   @id @default("main")
+  enabled     Boolean  @default(false)
+  dryRun      Boolean  @default(true)
+  ownerUserId String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("qc_check_settings")
+}
+
+/// Kết quả kiểm tra QC gần nhất của 1 đơn AMIS ở trạng thái "Bản nháp" (không đưa đơn nháp vào bảng orders).
+model DraftOrderQcCheck {
+  amisOrderId  Int       @id
+  orderNo      String
+  customerName String
+  employeeCode String?
+  codes        String[]
+  conclusion   String
+  results      Json
+  hash         String
+  lastSentAt   DateTime?
+  checkedAt    DateTime  @default(now())
+
+  @@map("draft_order_qc_checks")
+}

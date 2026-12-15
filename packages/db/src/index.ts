@@ -22,6 +22,7 @@ export * from "./po-delivery-sync";
 export * from "./po-line-state";
 export * from "./po-tracking-from-orders";
 export * from "./po-tracking-import";
+export * from "./qc-check";
 export * from "./quote-color";
 export * from "./sample-lines";
 export * from "./swapped-date";
