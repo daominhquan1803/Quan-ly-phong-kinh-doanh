@@ -186,7 +186,21 @@ export function UsersPanel() {
     setSavingNotifyEmail(null);
   }
 
-  const [phoneEdits, setPhoneEdits] = useState<Record<string, string>>({});
+  const [nameEdits, setNameEdits] = useState<Record<string, string>>({});
+
+  async function handleSaveName(userId: string) {
+    const value = nameEdits[userId];
+    if (value === undefined) return;
+    if (await patchUser(userId, { name: value })) {
+      setNameEdits((prev) => {
+        const next = { ...prev };
+        delete next[userId];
+        return next;
+      });
+    }
+  }
+
+  const [phoneEdits, setPhoneEdits] =useState<Record<string, string>>({});
   const [savingPhone, setSavingPhone] = useState<string | null>(null);
 
   async function handleSavePhone(userId: string) {
@@ -336,7 +350,23 @@ export function UsersPanel() {
                         <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-brandRed-600/30 to-amber-500/30 border border-white/10 flex items-center justify-center font-bold text-white text-xs">
                           {u.name.slice(0, 1).toUpperCase()}
                         </div>
-                        <span>{u.name}</span>
+                        <input
+                          aria-label={`Tên của ${u.email}`}
+                          defaultValue={u.name}
+                          maxLength={100}
+                          onChange={(e) => setNameEdits((prev) => ({ ...prev, [u.id]: e.target.value }))}
+                          onKeyDown={(e) => e.key === "Enter" && handleSaveName(u.id)}
+                          className="w-40 text-xs font-semibold bg-white/[0.05] text-white rounded-lg border border-white/15 py-1 px-2 focus:outline-none focus:border-amber-500/50"
+                        />
+                        {nameEdits[u.id] !== undefined && (
+                          <button
+                            onClick={() => handleSaveName(u.id)}
+                            disabled={rowBusy === u.id}
+                            className="text-[11px] font-semibold text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 px-2 py-0.5 rounded transition-colors disabled:opacity-40"
+                          >
+                            Lưu
+                          </button>
+                        )}
                       </div>
                     </td>
                     <td className="py-3 px-4 text-gray-300 font-mono whitespace-nowrap">{u.email}</td>

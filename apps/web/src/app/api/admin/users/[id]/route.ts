@@ -7,6 +7,7 @@ import { z } from "zod";
 export const dynamic = "force-dynamic";
 
 const updateUserSchema = z.object({
+  name: z.string().trim().min(1, "Tên không được để trống").max(100).optional(),
   amisEmployeeCode: z.string().trim().max(50).optional().nullable(),
   quoteAssigneeCode: z.string().trim().max(50).optional().nullable(),
   role: z.enum(["ADMIN", "SALES"]).optional(),
@@ -32,6 +33,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (!target) return NextResponse.json({ error: "Không tìm thấy nhân viên" }, { status: 404 });
 
     const data: {
+      name?: string;
       amisEmployeeCode?: string | null;
       quoteAssigneeCode?: string | null;
       role?: "ADMIN" | "SALES";
@@ -68,6 +70,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       data.quoteAssigneeCode = quoteAssigneeCode;
     }
 
+    if (parsed.data.name !== undefined) data.name = parsed.data.name;
     if (parsed.data.role !== undefined) data.role = parsed.data.role;
     if (parsed.data.accessLevel !== undefined) data.accessLevel = parsed.data.accessLevel;
     if (parsed.data.active !== undefined) data.active = parsed.data.active;
