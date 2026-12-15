@@ -46,7 +46,7 @@ export function LoginForm() {
 
     if (result?.error) {
       setState("idle");
-      setServerError("Sai email hoặc mật khẩu.");
+      setServerError("Sai email hoặc mật khẩu. Sai 5 lần liên tiếp thì phải chờ 15 phút.");
       setShake(true);
       return;
     }

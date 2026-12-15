@@ -3,6 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@hoanggia/db";
 import { isSessionCurrent, userStamp } from "./session-check";
+import { clearLoginAttempts, takeLoginAttempt } from "./login-limit";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   // Ứng dụng chạy sau reverse proxy (Traefik/Nginx) trên VPS, không phải Vercel
@@ -22,16 +23,21 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Mật khẩu", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const email = credentials?.email as string | undefined;
         const password = credentials?.password as string | undefined;
         if (!email || !password) return null;
+
+        // X-Real-IP do nginx ghi đè bằng địa chỉ kết nối thật, người gọi không giả được.
+        const ip = request.headers.get("x-real-ip") ?? "";
+        if (!takeLoginAttempt(email, ip)) return null;
 
         const user = await prisma.user.findUnique({ where: { email } });
         if (!user || !user.active) return null;
 
         const valid = await bcrypt.compare(password, user.passwordHash);
         if (!valid) return null;
+        clearLoginAttempts(email, ip);
 
         return {
           id: user.id,

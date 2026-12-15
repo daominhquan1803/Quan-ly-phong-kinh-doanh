@@ -17,7 +17,7 @@ const updateUserSchema = z.object({
   includeInSalesStats: z.boolean().optional(),
   notifyEmail: z.string().trim().email("Email nhận thông báo không hợp lệ").max(255).optional().nullable().or(z.literal("")),
   phone: z.string().trim().max(30).optional().nullable(),
-  password: z.string().min(6, "Mật khẩu tối thiểu 6 ký tự").optional(),
+  password: z.string().min(8, "Mật khẩu tối thiểu 8 ký tự").optional(),
 });
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {

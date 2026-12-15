@@ -38,7 +38,7 @@ const createUserSchema = z.object({
   name: z.string().trim().min(1, "Thiếu tên"),
   email: z.string().trim().email("Email không hợp lệ"),
   role: z.enum(["ADMIN", "SALES"]),
-  password: z.string().min(6, "Mật khẩu tối thiểu 6 ký tự"),
+  password: z.string().min(8, "Mật khẩu tối thiểu 8 ký tự"),
 });
 
 export async function POST(req: NextRequest) {
