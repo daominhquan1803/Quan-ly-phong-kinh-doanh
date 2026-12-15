@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 // Kiểm tra thông tin QC của mã hàng trong đơn nháp. Chỉ đọc app QC qua GET /api/external/qc-check.
 
 export interface QcItem {
@@ -75,7 +73,13 @@ export function conclude(results: QcResult[]): QcConclusion {
 /** Hash nội dung kết quả: đổi mã trong đơn hoặc kết quả từng mã thì hash đổi → gửi lại. */
 export function resultsHash(results: QcResult[]): string {
   const key = results.map((r) => `${r.code}|${r.verdict}|${r.missing.join(",")}`).sort().join("\n");
-  return createHash("sha256").update(key).digest("hex").slice(0, 32);
+  // FNV-1a 2 vòng (không dùng node:crypto vì gói này cũng nằm trong bundle web); chỉ để phát hiện thay đổi, không cần mật mã.
+  let a = 0x811c9dc5, b = 0x01000193;
+  for (let i = 0; i < key.length; i++) {
+    a = Math.imul(a ^ key.charCodeAt(i), 0x01000193);
+    b = Math.imul(b + key.charCodeAt(i), 0x85ebca6b) ^ (b >>> 13);
+  }
+  return `${(a >>> 0).toString(16).padStart(8, "0")}${(b >>> 0).toString(16).padStart(8, "0")}${key.length.toString(16)}`;
 }
 
 const line = (r: QcResult) =>
