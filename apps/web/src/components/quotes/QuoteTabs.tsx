@@ -12,7 +12,7 @@ export function QuoteTabs({ initialTab }: { initialTab: QuoteTab }) {
   const [tab, setTab] = useState<QuoteTab>(initialTab);
   return (
     <div className="space-y-5">
-      <UxTabs<QuoteTab> label="Khu báo giá" value={tab} onChange={setTab} tabs={[["list", "Danh sách"], ["hop-tuan", "Họp tuần"]]} />
+      <UxTabs<QuoteTab> label="Khu báo giá" value={tab} onChange={setTab} tabs={[["list", "Danh sách"], ["hop-tuan", "Tiến độ"]]} />
       {tab === "list" && <QuoteOverview />}
       {tab === "hop-tuan" && (
         <>
