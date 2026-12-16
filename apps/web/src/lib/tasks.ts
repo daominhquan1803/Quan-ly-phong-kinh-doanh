@@ -106,7 +106,9 @@ export function evidenceError(type: TaskType, e: Evidence): string | null {
 }
 
 /** Anh Quân chốt 14/12/2026: bản báo có ảnh không rõ ngày chụp thì không được duyệt. */
-export const hasUnknownPhoto = (files: { dateFlag: DateFlag | null }[]) => files.some((f) => f.dateFlag === "UNKNOWN");
+/** Việc Báo giá: anh kiểm tra trực tiếp trên app báo giá, ảnh không cần ngày chụp. */
+export const needsPhotoDate = (type: TaskType) => type !== "QUOTE";
+export const hasUnknownPhoto =(files: { dateFlag: DateFlag | null }[]) => files.some((f) => f.dateFlag === "UNKNOWN");
 
 export interface StatTask {
   assigneeId: string;

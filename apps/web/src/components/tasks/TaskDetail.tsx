@@ -14,6 +14,7 @@ import {
   UNKNOWN_DATE_REASON,
   canDo,
   hasUnknownPhoto,
+  needsPhotoDate,
   isOverdue,
   takenDateFrom,
   type DateFlag,
@@ -164,7 +165,7 @@ function SubmitForm({ id, type, onDone }: { id: string; type: TaskType; onDone: 
     }
   }
 
-  const undated = files.filter((f) => f.mimeType.startsWith("image/") && !f.takenDate);
+  const undated = needsPhotoDate(type) ? files.filter((f) => f.mimeType.startsWith("image/") && !f.takenDate) : [];
 
   return (
     <div
@@ -239,7 +240,7 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
 
   const t = data?.task;
   const pending = t?.reports.find((r) => r.approved === null);
-  const blocked = !!pending && hasUnknownPhoto(pending.files);
+  const blocked = !!pending && !!t && needsPhotoDate(t.type) && hasUnknownPhoto(pending.files);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={onClose}>
