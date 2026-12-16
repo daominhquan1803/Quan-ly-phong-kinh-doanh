@@ -42,6 +42,7 @@ export const NAV_ITEMS = [
   { href: "/customers", label: "Khách hàng", icon: Contact, adminOnly: false, group: "Khách hàng & bán hàng" },
   { href: "/quotes", label: "Báo giá", icon: Receipt, adminOnly: false, group: "Khách hàng & bán hàng" },
   { href: "/orders", label: "Đơn hàng", icon: ShoppingCart, adminOnly: false, group: "Khách hàng & bán hàng" },
+  { href: "/don-nhap-qc", label: "Đơn nháp – Kiểm tra QC", icon: ClipboardCheck, adminOnly: false, group: "Khách hàng & bán hàng" },
   { href: "/hang-hoa", label: "Hàng hóa", icon: Package, adminOnly: false, group: "Khách hàng & bán hàng" },
   { href: "/shipping-status", label: "Tiến độ giao hàng", icon: Gauge, adminOnly: false, group: "Giao hàng & thu tiền" },
   { href: "/picking-slips", label: "Phiếu soạn hàng", icon: PackageCheck, adminOnly: false, group: "Giao hàng & thu tiền" },
