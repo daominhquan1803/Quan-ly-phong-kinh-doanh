@@ -16,11 +16,16 @@ describe("nhắc Giao việc", () => {
     expect(reminderFor(task("2026-12-17T09:00:00"), vn("2026-12-14T10:00:00"))).toBeNull();
   });
 
-  it("quá hạn: nhắc ngay, rồi mỗi ngày từ 8h, không trùng", () => {
+  it("quá hạn: nhắc ngay, rồi cách nhau 2 tiếng, không trùng", () => {
     const due = "2026-12-14T17:00:00";
+    const sent = vn("2026-12-14T17:15:00").toISOString();
     expect(reminderFor(task(due), vn("2026-12-14T17:15:00"))).toBe("OVERDUE");
-    expect(reminderFor(task(due, { overdueSentOn: "2026-12-14" }), vn("2026-12-14T18:00:00"))).toBeNull();
-    expect(reminderFor(task(due, { overdueSentOn: "2026-12-14" }), vn("2026-12-15T07:30:00"))).toBeNull();
+    expect(reminderFor(task(due, { overdueSentOn: sent }), vn("2026-12-14T17:30:00"))).toBeNull();
+    expect(reminderFor(task(due, { overdueSentOn: sent }), vn("2026-12-14T19:00:00"))).toBeNull();
+    expect(reminderFor(task(due, { overdueSentOn: sent }), vn("2026-12-14T19:15:00"))).toBe("OVERDUE");
+    // Hết giờ nhắc (sau 20h) sang ngày sau: nhắc lại từ 7h.
+    expect(reminderFor(task(due, { overdueSentOn: sent }), vn("2026-12-15T07:00:00"))).toBe("OVERDUE");
+    // Giá trị cũ dạng ngày vẫn đọc được.
     expect(reminderFor(task(due, { overdueSentOn: "2026-12-14" }), vn("2026-12-15T08:00:00"))).toBe("OVERDUE");
   });
 
