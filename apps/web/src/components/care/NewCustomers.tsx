@@ -321,7 +321,7 @@ function Detail({ row, employees, isOwner, isBoss }: { row: Row; employees: Data
 
       <div className="max-h-72 space-y-2 overflow-y-auto">
         <h4 className="font-semibold">Nhật ký</h4>
-        {data?.notes.length === 0 && <p className="text-muted-foreground">Chưa có trao đổi nào.</p>}
+        {data?.notes.length === 0 && <EmptyState title="Chưa có trao đổi nào" />}
         {data?.notes.map((n) => (
           <div key={n.id} className="border-t border-gray-200/20 pt-1.5">
             <div className="text-muted-foreground">{day(n.createdAt)} · {n.author.name}</div>

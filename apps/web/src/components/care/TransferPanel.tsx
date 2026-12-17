@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { confirmDialog } from "@/components/ux/confirm";
-import { Skeleton } from "@/components/ux/states";
+import { EmptyState, Skeleton } from "@/components/ux/states";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightLeft } from "lucide-react";
 import { cn, formatDateVN } from "@/lib/utils";
@@ -201,7 +201,7 @@ export function TransferPanel({ onOpenCustomer }: { onOpenCustomer: (id: string)
                     ))}
                   </tbody>
                 </table>
-                {filtered.length === 0 && <p className="py-3 text-sm text-muted-foreground">Không có khách phù hợp.</p>}
+                {filtered.length === 0 && <EmptyState title="Không có khách phù hợp" />}
                 {filtered.length > shown.length && (
                   <button onClick={() => setLimit(limit + PAGE)} className="mt-2 text-xs text-amber-400 hover:underline">
                     Xem thêm {Math.min(PAGE, filtered.length - shown.length)} khách ({filtered.length - shown.length} còn lại)

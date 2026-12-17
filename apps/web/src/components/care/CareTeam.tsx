@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, BellRing, ClipboardList, Lightbulb, Users } from "lucide-react";
 import { cn, formatDateVN } from "@/lib/utils";
+import { EmptyState } from "@/components/ux/states";
 import {
   CARE_CHANNEL_LABEL,
   CARE_OUTCOME_LABEL,
@@ -410,7 +411,7 @@ function DetailsSection({ team, canVerify, onOpenCustomer }: { team: boolean; ca
                     <span className={cn("font-mono text-xs", rows.length === 0 ? "text-alert" : "text-emerald-300")}>{rows.length === 0 ? "Chưa ghi" : `${m.customers} khách`}</span>
                   </p>
                   {rows.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">Chưa có lần chăm sóc nào.</p>
+                    <EmptyState title="Chưa có lần chăm sóc nào" />
                   ) : (
                     <div className="space-y-2">
                       {rows.map((d, i) => (

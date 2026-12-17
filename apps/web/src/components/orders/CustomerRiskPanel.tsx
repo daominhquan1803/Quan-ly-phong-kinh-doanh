@@ -85,7 +85,7 @@ export function CustomerRiskPanel({ employeeId }: { employeeId: string }) {
   const shown = expanded ? data.rows : data.rows.slice(0, 5);
 
   return (
-    <div className="rounded-2xl border border-brandRed-600/40 bg-gradient-to-br from-navy-900/95 via-brandRed-50/10 to-navy-900/95 shadow-card backdrop-blur-xl transition-all">
+    <div className="beam-alert relative overflow-hidden rounded-2xl border border-brandRed-600/40 bg-gradient-to-br from-navy-900/95 via-brandRed-50/10 to-navy-900/95 shadow-card backdrop-blur-xl transition-all">
       <div className="flex items-start gap-3.5 p-4 sm:p-5">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brandRed-50 border border-brandRed-600/30 text-alert shadow-[0_0_12px_rgba(200,16,46,0.2)]">
           <ShieldAlert className="h-5 w-5" />
