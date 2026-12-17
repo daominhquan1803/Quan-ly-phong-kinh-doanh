@@ -10,6 +10,7 @@ import { PRODUCT_GROUPS, GROUP_KEYS, type GroupKey } from "@/lib/product-groups"
 import type { CustomerReport, CustomerReportRow } from "@/lib/customer-report";
 import type { ImportChange } from "@/lib/customer-report-import";
 import { ProfileForm } from "./ProfileForm";
+import { EmptyState } from "@/components/ux/states";
 
 const card = "rounded-2xl border border-gray-200/30 p-4";
 const sel = "rounded-lg border border-gray-200/40 bg-card px-2.5 py-1.5 text-xs text-ink";
@@ -221,7 +222,7 @@ export function CustomerReportPanel({ isAdmin, canFixGroups }: { isAdmin: boolea
                 ))}
               </tbody>
             </table>
-            {filtered.length === 0 && <p className="py-3 text-sm text-muted-foreground">Không có khách phù hợp.</p>}
+            {filtered.length === 0 && <EmptyState title="Không có khách phù hợp" />}
             {filtered.length > limit && (
               <button onClick={() => setLimit(limit + PAGE)} className="mt-2 text-xs text-amber-400 hover:underline">
                 Xem thêm ({filtered.length - limit} khách)

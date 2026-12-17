@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Skeleton } from "@/components/ux/states";
+import { EmptyState, Skeleton } from "@/components/ux/states";
 import { cn, formatCurrencyVND, formatDateVN } from "@/lib/utils";
 import { KpiLockBar } from "@/components/kpi/KpiLockBar";
 import { Pencil, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
@@ -464,7 +464,7 @@ function DefectsPanel({ year, month }: { year: number; month: number }) {
         . Mỗi biên bản tính cho từng người chịu trách nhiệm.
       </p>
       {defects.length === 0 ? (
-        <p className="text-muted2">Chưa có biên bản hàng lỗi tháng này.</p>
+        <EmptyState title="Chưa có biên bản hàng lỗi tháng này" />
       ) : (
         <>
           <p>

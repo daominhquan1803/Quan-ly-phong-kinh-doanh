@@ -5,6 +5,7 @@ import { NOTE_TYPE_LABEL } from "@/lib/key-account";
 import { getJson, useSend } from "./api";
 import { SimpleForm } from "./SimpleForm";
 import type { Info } from "./KeyProfile";
+import { EmptyState } from "@/components/ux/states";
 
 type N = { id: string; type: keyof typeof NOTE_TYPE_LABEL; content: string; createdAt: string; resolvedAt: string | null; author: { name: string } };
 
@@ -18,7 +19,7 @@ export function NotesTab({ id, info, attention = false }: { id: string; info: In
   const canClose = attention ? info.canEdit : info.canManage;
   return (
     <div className="space-y-3">
-      {attention && notes?.length === 0 && <p className="text-sm text-muted-foreground">Chưa có lưu ý nào.</p>}
+      {attention && notes?.length === 0 && <EmptyState title="Chưa có lưu ý nào" />}
       {notes?.map((n) => (
         <div key={n.id} className={`rounded-xl border border-gray-200/30 p-3 text-sm text-ink ${n.resolvedAt ? "opacity-60" : ""}`}>
           <p className="text-xs text-muted-foreground">{NOTE_TYPE_LABEL[n.type]} · {n.author.name} · {formatDateVN(n.createdAt)}{n.resolvedAt && ` · ${attention ? "hết hiệu lực" : "xong"} ${formatDateVN(n.resolvedAt)}`}</p>

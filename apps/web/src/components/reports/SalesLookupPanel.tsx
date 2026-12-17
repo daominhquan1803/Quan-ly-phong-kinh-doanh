@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, Loader2, Search, X } from "lucide-react";
 import { EmployeeFilterSelect } from "@/components/shared/EmployeeFilterSelect";
 import { cn, formatCurrencyVND, formatDateVN } from "@/lib/utils";
+import { EmptyState } from "@/components/ux/states";
 
 type By = "customer" | "item";
 type Metric = "order" | "delivered";
@@ -189,7 +190,7 @@ export function SalesLookupPanel({ isAdmin, initialBy = "customer", initialQuery
           <tbody className="divide-y divide-white/5">
             {rows.length === 0 && !isFetching && (
               <tr>
-                <td colSpan={months.length + 3} className="px-3 py-6 text-center text-muted-foreground">Không có số liệu trong khoảng này.</td>
+                <td colSpan={months.length + 3} className="px-3 py-6 text-center text-muted-foreground"><EmptyState title="Không có số liệu trong khoảng này" /></td>
               </tr>
             )}
             {rows.slice(0, 300).map((r) => {
@@ -278,7 +279,7 @@ export function SalesLookupPanel({ isAdmin, initialBy = "customer", initialQuery
                   ))}
                   {detail.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="px-2.5 py-3 text-center text-muted-foreground">Không có dòng nào.</td>
+                      <td colSpan={8} className="px-2.5 py-3 text-center text-muted-foreground"><EmptyState title="Không có dòng nào" /></td>
                     </tr>
                   )}
                 </tbody>

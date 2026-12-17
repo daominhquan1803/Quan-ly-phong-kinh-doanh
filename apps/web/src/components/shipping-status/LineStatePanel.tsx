@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { toast } from "@/components/ux/toast";
 import { confirmDialog } from "@/components/ux/confirm";
 import { cn, formatCurrencyVND, formatDateVN } from "@/lib/utils";
+import { EmptyState } from "@/components/ux/states";
 
 // Nhãn khớp CANCEL_REASONS/CANCEL_SOURCES/STOCK_STATUSES ở packages/db/src/po-line-state.ts
 // (không import được vì file đó kéo theo Prisma vào trình duyệt).
@@ -252,7 +253,7 @@ export function StockOrders() {
       </p>
       {error && <p className="text-sm text-alert">{(error as Error).message}</p>}
       {isLoading && <p className="text-sm text-ink2">Đang tải...</p>}
-      {data && !lines.length && <p className="text-sm text-ink2">Chưa có đơn tồn.</p>}
+      {data && !lines.length && <EmptyState title="Chưa có đơn tồn" />}
       {lines.length > 0 && (
         <div className="overflow-x-auto rounded-2xl border border-gray-200/80">
           <table className="min-w-full">

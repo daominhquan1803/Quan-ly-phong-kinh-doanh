@@ -510,7 +510,7 @@ function MetricDetailModal({ selected, weekStartISO, onClose }: { selected: Sele
         ) : isError ? (
           <p className="text-sm text-alert">Không tải được danh sách chi tiết.</p>
         ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Chưa có dòng nào trong tuần này.</p>
+          <EmptyState title="Chưa có dòng nào trong tuần này" />
         ) : (
           <>
             <p className="mb-2 text-xs text-muted-foreground">
@@ -561,7 +561,7 @@ function ProgressReport({
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Đang tải...</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Chưa có dữ liệu.</p>
+        <EmptyState title="Chưa có dữ liệu" />
       ) : (
         <div className="space-y-5">
           {rows.map((r) => {
@@ -972,7 +972,7 @@ function ResultEntrySection({
             )}
             {!isLoading && (data?.entries.length ?? 0) === 0 && (
               <tr>
-                <td colSpan={9} className="px-2 py-4 text-center text-muted-foreground">Chưa có dòng nào trong tuần này.</td>
+                <td colSpan={9} className="px-2 py-4 text-center text-muted-foreground"><EmptyState title="Chưa có dòng nào trong tuần này" /></td>
               </tr>
             )}
             {data?.entries.map((e) => (

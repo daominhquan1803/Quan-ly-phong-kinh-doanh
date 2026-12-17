@@ -7,6 +7,7 @@ import { Search, X, Package, RefreshCw, Download, BarChart3, ChevronLeft, Chevro
 import { cn, formatCurrencyVND, formatDateVN } from "@/lib/utils";
 import { normalizeVN } from "@/lib/text-normalize";
 import { itemMatches } from "@/lib/item-match";
+import { EmptyState } from "@/components/ux/states";
 
 const PAGE_SIZE = 20;
 
@@ -221,7 +222,7 @@ export function ItemsPanel({ isAdmin }: { isAdmin: boolean }) {
       {isLoading ? (
         <p className="text-xs text-muted-foreground">Đang tải...</p>
       ) : filtered.length === 0 ? (
-        <p className="text-xs text-muted-foreground">Không có mã hàng nào khớp.</p>
+        <EmptyState title="Không có mã hàng nào khớp" />
       ) : (
         <div className={cn("overflow-x-auto rounded-xl border border-white/10", stale && "opacity-50")}>
           <table className="w-full text-xs">

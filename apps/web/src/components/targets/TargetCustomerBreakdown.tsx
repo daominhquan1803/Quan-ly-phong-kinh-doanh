@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { EmptyState } from "@/components/ux/states";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, X } from "lucide-react";
 import { cn, formatCurrencyVND } from "@/lib/utils";
@@ -108,7 +109,7 @@ export function TargetCustomerBreakdown({
             <tbody className="divide-y divide-white/5">
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-3 py-4 text-center text-muted-foreground">Không có số liệu.</td>
+                  <td colSpan={4} className="px-3 py-4 text-center"><EmptyState title="Không có số liệu" /></td>
                 </tr>
               )}
               {rows.map((r) => (

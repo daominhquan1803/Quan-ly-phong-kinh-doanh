@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { confirmDialog } from "@/components/ux/confirm";
 import { toast } from "@/components/ux/toast";
-import { Skeleton } from "@/components/ux/states";
+import { EmptyState, Skeleton } from "@/components/ux/states";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn, formatDateVN } from "@/lib/utils";
 import { KpiLockBar } from "@/components/kpi/KpiLockBar";
@@ -245,7 +245,7 @@ function AdminKpiView({ month, adminId, canEdit, isSystem }: { month: string; ad
       <div className={card}>
         <h2 className="mb-2 text-sm font-bold text-ink">NVKD chấm mức hài lòng ({k.ratings.length})</h2>
         {k.ratings.length === 0 ? (
-          <p className="text-xs text-muted2">Chưa có NVKD chấm tháng này.</p>
+          <EmptyState title="Chưa có NVKD chấm tháng này" />
         ) : (
           <ul className="space-y-1 text-xs">
             {k.ratings.map((r) => (
@@ -339,7 +339,7 @@ function LateLines({ lines, canEdit, isSystem, onSaved }: { lines: LateLine[]; c
       <h2 className="mb-1 text-sm font-bold text-ink">Dòng PO giao trễ trong tháng ({lines.length})</h2>
       <p className="mb-3 text-xs text-muted2">Admin nhập lý do; trưởng phòng duyệt thì dòng đó không tính trễ (trừ lý do “Lỗi Admin”).</p>
       {lines.length === 0 ? (
-        <p className="text-xs text-muted2">Không có dòng giao trễ.</p>
+        <EmptyState title="Không có dòng giao trễ" />
       ) : (
         <table className="min-w-full text-xs">
           <thead className="text-muted2">
@@ -504,7 +504,7 @@ function Corrections({ rows, canEdit, onSaved }: { rows: Correction[]; canEdit: 
       <h2 className="mb-1 text-sm font-bold text-ink">Hoá đơn thay thế / điều chỉnh trong tháng ({rows.length})</h2>
       <p className="mb-3 text-xs text-muted2">Tự lấy khi nhập file hoá đơn AMIS. Chưa gán nguyên nhân = tính lỗi Admin.</p>
       {rows.length === 0 ? (
-        <p className="text-xs text-muted2">Không có hoá đơn thay thế/điều chỉnh.</p>
+        <EmptyState title="Không có hoá đơn thay thế/điều chỉnh" />
       ) : (
         <table className="min-w-full text-xs">
           <thead className="text-muted2">
