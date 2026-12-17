@@ -7,6 +7,7 @@ import { CancelOrderButton } from "@/components/orders/CancelOrderButton";
 import { EditOrderDialog } from "@/components/orders/EditOrderDialog";
 import { formatCurrencyVND, formatDateVN } from "@/lib/utils";
 import { isOrderOverdue } from "@/lib/order-status";
+import { EmptyState } from "@/components/ux/states";
 
 export default async function OrderDetailPage({ params }: { params: { id: string } }) {
   const session = await auth();
@@ -139,7 +140,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
           </span>
         </div>
         {order.items.length === 0 ? (
-          <p className="text-xs text-gray-500 italic py-2">Chưa có dữ liệu chi tiết mã hàng cho đơn này.</p>
+          <EmptyState title="Chưa có chi tiết mã hàng cho đơn này" />
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-xs">
@@ -177,7 +178,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
       <div className="glass-card border border-white/10 rounded-2xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.3)]">
         <h2 className="text-base font-semibold text-white tracking-wide mb-3">Phiếu Đi Hàng Liên Quan</h2>
         {slipList.length === 0 ? (
-          <p className="text-xs text-gray-500 italic">Chưa có phiếu đi hàng nào liên kết với đơn này.</p>
+          <EmptyState title="Chưa có phiếu đi hàng liên kết với đơn này" />
         ) : (
           <ul className="divide-y divide-white/5 text-xs">
             {slipList.map((s) => (

@@ -3,6 +3,7 @@
 import { Fragment, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LOST_REASONS, STATUS_LABEL, cohortStats, ratioText, type LostReason } from "@/lib/new-customer";
+import { EmptyState } from "@/components/ux/states";
 
 interface Row {
   id: string;
@@ -112,7 +113,7 @@ export function NewCustomers({ userId, isBoss }: { userId: string; isBoss: boole
           </thead>
           <tbody className="text-ink">
             {rows.length === 0 && (
-              <tr><td colSpan={8} className="px-2 py-6 text-center text-muted-foreground">Chưa có khách nào.</td></tr>
+              <tr><td colSpan={8} className="px-2 py-6 text-center"><EmptyState title="Chưa có khách nào" /></td></tr>
             )}
             {rows.map((r) => (
               <Fragment key={r.id}>

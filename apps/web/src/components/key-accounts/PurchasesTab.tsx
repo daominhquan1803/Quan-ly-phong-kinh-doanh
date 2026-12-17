@@ -6,6 +6,7 @@ import { formatCurrencyVND, formatDateVN } from "@/lib/utils";
 import { CHART_GRID_STROKE, CHART_TICK, CHART_TOOLTIP_STYLE } from "@/components/dashboard/chart-theme";
 import { getJson, useSend } from "./api";
 import type { Info } from "./KeyProfile";
+import { EmptyState } from "@/components/ux/states";
 
 type Data = {
   ready: boolean; months: string[]; monthlyValue: { month: string; value: number }[];
@@ -69,7 +70,7 @@ export function PurchasesTab({ id, info }: { id: string; info: Info }) {
             })}
           </tbody>
         </table>
-        {data.items.length === 0 && <p className="py-3 text-sm text-muted-foreground">Chưa có đơn nào.</p>}
+        {data.items.length === 0 && <EmptyState title="Chưa có đơn nào" />}
         {totalPages > 1 && (
           <div className="flex items-center justify-end gap-3 pt-3 text-sm text-ink">
             <span className="text-muted-foreground">{data.items.length} mặt hàng · Trang {currentPage}/{totalPages}</span>

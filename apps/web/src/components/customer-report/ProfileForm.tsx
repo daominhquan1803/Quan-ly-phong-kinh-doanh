@@ -121,7 +121,7 @@ export function ProfileForm({ row, onSaved, onDirtyChange }: { row: CustomerRepo
         </span>
       </div>
       <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-        <div className={cn("h-full", row.completeness >= 90 ? "bg-emerald-400" : row.completeness >= 70 ? "bg-amber-400" : "bg-red-500")} style={{ width: `${row.completeness}%` }} />
+        <div className={cn("bar-grow h-full", row.completeness >= 90 ? "bg-emerald-400" : row.completeness >= 70 ? "bg-amber-400" : "bg-red-500")} style={{ width: `${row.completeness}%` }} />
       </div>
       {row.missing.length > 0 && <p className="mt-1 text-[11px] text-muted-foreground">Còn thiếu: {row.missing.join(", ")}</p>}
       <p className="mt-1 text-[11px] text-muted-foreground">{row.profileUpdatedAt ? `Lưu lần cuối: ${fmtSavedAt(row.profileUpdatedAt)}` : "Chưa lưu hồ sơ lần nào"}</p>

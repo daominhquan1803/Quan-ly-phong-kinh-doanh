@@ -242,3 +242,19 @@ tbody tr:hover { background-color: rgb(var(--c-amber-500) / 0.06); }
 tbody tr { animation: row-in 0.3s ease-out both; }
 @keyframes row-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { tbody tr { animation: none; } }
+
+/* Thanh tiến độ đầy dần từ 0 khi hiện ra (width giữ nguyên ở style nội tuyến). */
+.bar-grow { animation: bar-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes bar-grow { from { width: 0; } }
+
+/* Viền sáng chạy quanh thẻ cảnh báo (Magic UI "border beam"), vẽ bằng ::before + mặt nạ viền. */
+@property --beam-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.beam-alert::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: conic-gradient(from var(--beam-a), transparent 0 70%, rgb(var(--c-alert)) 90%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: beam-spin 4s linear infinite;
+}
+@keyframes beam-spin { to { --beam-a: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .bar-grow, .beam-alert::before { animation: none; } }

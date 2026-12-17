@@ -120,7 +120,7 @@ export function LeadMxhWeek({ weekStartISO, isAdmin }: { weekStartISO: string; i
                       ) : (
                         <div>
                           <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                            <div className={cn("h-full rounded-full", p >= 100 ? "bg-success-600" : "bg-alert")} style={{ width: `${Math.min(p, 100)}%` }} />
+                            <div className={cn("bar-grow h-full rounded-full", p >= 100 ? "bg-success-600" : "bg-alert")} style={{ width: `${Math.min(p, 100)}%` }} />
                           </div>
                           <p className="text-[11px] text-muted2 text-right font-mono">{p}%</p>
                         </div>

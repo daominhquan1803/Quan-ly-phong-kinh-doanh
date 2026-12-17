@@ -600,7 +600,7 @@ function ProgressReport({
                           </span>
                         </div>
                         <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mb-1">
-                          <div className={cn("h-full rounded-full", barColor(p))} style={{ width: `${Math.min(p, 100)}%` }} />
+                          <div className={cn("bar-grow h-full rounded-full", barColor(p))} style={{ width: `${Math.min(p, 100)}%` }} />
                         </div>
                         <p className="text-[11px] text-muted2 text-right">
                           Trọng số {cell.weight} · Điểm <span className="font-mono">{cell.point}</span>

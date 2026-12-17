@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, BellRing, BellOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isPushSupported, getCurrentPushSubscription, subscribeToPush, unsubscribeFromPush } from "@/lib/push-client";
+import { EmptyState } from "@/components/ux/states";
 
 interface NotificationRow {
   id: string;
@@ -155,7 +156,7 @@ export function NotificationBell() {
             )}
             <div className="max-h-96 overflow-y-auto divide-y divide-gray-100">
               {!data || data.notifications.length === 0 ? (
-                <p className="px-4 py-6 text-center text-sm text-muted-foreground">Chưa có thông báo nào.</p>
+                <div className="px-4 py-6 text-center"><EmptyState title="Chưa có thông báo nào" /></div>
               ) : (
                 data.notifications.map((n) => {
                   const body = (

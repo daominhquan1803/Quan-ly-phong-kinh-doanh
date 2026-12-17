@@ -8,6 +8,7 @@ import { GOAL_TYPE_LABEL, KEY_REASONS, REASON_LABEL, type GoalType } from "@/lib
 import type { keyRows } from "@/lib/key-account-query";
 import { getJson, useSend } from "./api";
 import { fieldClass } from "./ui";
+import { EmptyState } from "@/components/ux/states";
 
 type Row = Awaited<ReturnType<typeof keyRows>>[number];
 
@@ -24,7 +25,7 @@ export function KeyAccountList() {
   return (
     <div className="space-y-3">
       {data.canManage && <AddKey />}
-      {data.rows.length === 0 && <p className="text-sm text-muted-foreground">Chưa có khách trọng điểm.</p>}
+      {data.rows.length === 0 && <EmptyState title="Chưa có khách trọng điểm" />}
       {data.rows.length > 0 && (
         <p className="text-sm text-ink">
           {(["RED", "YELLOW", "GREEN"] as const).map((l) => <span key={l} className={`mr-4 ${LIGHT[l].text}`}>● {LIGHT[l].label}: {data.rows.filter((r) => r.light === l).length}</span>)}

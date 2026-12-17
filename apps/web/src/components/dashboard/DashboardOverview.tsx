@@ -282,7 +282,7 @@ export function DashboardOverview({ isAdmin }: { isAdmin: boolean }) {
           className={cn(
             "group relative overflow-hidden rounded-2xl border p-5 shadow-card backdrop-blur-xl transition-all duration-300",
             data && data.overdueOrderCount > 0
-              ? "border-brandRed-600/40 bg-gradient-to-br from-navy-900/90 via-brandRed-50/10 to-navy-900/90 hover:border-brandRed-600 hover:shadow-[0_8px_30px_rgba(200,16,46,0.18)]"
+              ? "beam-alert border-brandRed-600/40 bg-gradient-to-br from-navy-900/90 via-brandRed-50/10 to-navy-900/90 hover:border-brandRed-600 hover:shadow-[0_8px_30px_rgba(200,16,46,0.18)]"
               : "border-gray-200/80 bg-gradient-to-br from-navy-900/90 via-gray-100/70 to-navy-900/90"
           )}
         >
@@ -325,7 +325,7 @@ export function DashboardOverview({ isAdmin }: { isAdmin: boolean }) {
             className={cn(
               "group relative overflow-hidden rounded-2xl border p-5 shadow-card backdrop-blur-xl transition-all duration-300",
               data && (data.debtOverdue ?? 0) > 0
-                ? "border-brandRed-600/40 bg-gradient-to-br from-navy-900/90 via-brandRed-50/10 to-navy-900/90 hover:border-brandRed-600 hover:shadow-[0_8px_30px_rgba(200,16,46,0.18)]"
+                ? "beam-alert border-brandRed-600/40 bg-gradient-to-br from-navy-900/90 via-brandRed-50/10 to-navy-900/90 hover:border-brandRed-600 hover:shadow-[0_8px_30px_rgba(200,16,46,0.18)]"
                 : "border-gray-200/80 bg-gradient-to-br from-navy-900/90 via-gray-100/70 to-navy-900/90"
             )}
           >
@@ -441,7 +441,7 @@ export function DashboardOverview({ isAdmin }: { isAdmin: boolean }) {
                     </div>
                     <div className="h-2 rounded-full bg-gray-100/90 overflow-hidden p-0.5 border border-gray-200/40">
                       <div
-                        className="h-full rounded-full transition-all duration-500"
+                        className="bar-grow h-full rounded-full transition-all duration-500"
                         style={{
                           width: `${Math.max((e.actualRevenue / maxActual) * 100, 3)}%`,
                           backgroundColor: RANK_COLORS[i % RANK_COLORS.length],
