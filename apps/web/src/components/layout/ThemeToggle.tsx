@@ -15,6 +15,9 @@ export function ThemeToggle() {
 
   function toggle() {
     const next = !light;
+    // Mờ chéo màu ngắn khi đổi chủ đề (class gỡ sau 0,4 giây để không làm chậm hiệu ứng rê chuột về sau).
+    document.documentElement.classList.add("theme-fade");
+    setTimeout(() => document.documentElement.classList.remove("theme-fade"), 400);
     document.documentElement.classList.toggle("light", next);
     try {
       localStorage.setItem("theme", next ? "light" : "dark");

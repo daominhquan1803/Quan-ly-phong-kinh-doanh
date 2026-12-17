@@ -258,3 +258,7 @@ tbody tr { animation: row-in 0.3s ease-out both; }
 }
 @keyframes beam-spin { to { --beam-a: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .bar-grow, .beam-alert::before { animation: none; } }
+
+/* Đổi sáng/tối: màu chuyển mượt trong 0,35 giây (class theme-fade do ThemeToggle bật tạm). */
+html.theme-fade, html.theme-fade * { transition: background-color 0.35s, color 0.35s, border-color 0.35s !important; }
+@media (prefers-reduced-motion: reduce) { html.theme-fade, html.theme-fade * { transition: none !important; } }

@@ -3,6 +3,7 @@ import { ChangePasswordButton } from "@/components/layout/ChangePasswordButton";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { CommandPalette } from "@/components/layout/CommandPalette";
 import { ZaloButton } from "@/components/layout/ZaloButton";
 
 function initials(name?: string): string {
@@ -44,6 +45,7 @@ export function Header({
       </div>
 
       <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
+        <CommandPalette role={role} accessLevel={accessLevel} />
         <ThemeToggle />
         <NotificationBell />
 
