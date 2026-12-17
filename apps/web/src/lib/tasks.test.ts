@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addToStat, canDo, emptyStat, evidenceError, hasUnknownPhoto, isOverdue, photoDateFlag, takenDateFrom, type StatTask } from "./tasks";
+import { addToStat, canDo, emptyStat, evidenceError, hasUnknownPhoto, isOverdue, needsPhotoDate, photoDateFlag, takenDateFrom, type StatTask } from "./tasks";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 const now = new Date("2026-12-20T00:00:00Z");
@@ -30,6 +30,8 @@ describe("giao việc", () => {
     expect(photoDateFlag("2026-12-18", "2026-12-20")).toBe("STALE");
     expect(photoDateFlag(null, "2026-12-20")).toBe("UNKNOWN");
     expect(hasUnknownPhoto([{ dateFlag: "OK" }, { dateFlag: "UNKNOWN" }])).toBe(true);
+    expect(needsPhotoDate("QUOTE")).toBe(false);
+    expect(needsPhotoDate("CARE")).toBe(true);
     expect(hasUnknownPhoto([{ dateFlag: "STALE" }, { dateFlag: null }])).toBe(false);
   });
 

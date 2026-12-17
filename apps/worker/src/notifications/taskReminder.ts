@@ -3,6 +3,8 @@ import { logger } from "../logger";
 
 // Nhắc việc "Giao việc" (chạy mỗi 15 phút). Tin được gửi Zalo bởi zaloDispatch như mọi Notification khác.
 const DAY_MS = 86_400_000;
+// 2 tiếng, trừ 5 phút để lượt quét 15 phút không bị lệch sang lượt sau.
+const OVERDUE_GAP_MS = 115 * 60_000;
 
 export function vnClock(now: Date) {
   const d = new Date(now.getTime() + 7 * 3600_000);
@@ -17,13 +19,15 @@ export interface ReminderTask {
 
 /** Việc còn mở (chưa Báo xong) cần nhắc gì lúc này. */
 export function reminderFor(t: ReminderTask, now: Date): "DUE_SOON" | "OVERDUE" | null {
-  const { day, hour, sunday } = vnClock(now);
+  const { hour, sunday } = vnClock(now);
   if (hour < 7 || hour >= 20) return null;
   const left = t.dueAt.getTime() - now.getTime();
   if (left > 0) return left <= DAY_MS && !t.dueSoonSentAt ? "DUE_SOON" : null;
-  if (sunday || t.overdueSentOn === day) return null;
-  // Lần đầu quá hạn: nhắc ngay. Các ngày sau: từ 8h.
-  return t.overdueSentOn === null || hour >= 8 ? "OVERDUE" : null;
+  if (sunday) return null;
+  // Quá hạn: nhắc ngay lần đầu, rồi cách nhau 2 tiếng (trong 7h–20h, trừ Chủ nhật).
+  // overdueSentOn giữ thời điểm nhắc gần nhất (ISO); giá trị cũ "YYYY-MM-DD" vẫn đọc được.
+  const last = t.overdueSentOn ? Date.parse(t.overdueSentOn) : NaN;
+  return Number.isNaN(last) || now.getTime() - last >= OVERDUE_GAP_MS ? "OVERDUE" : null;
 }
 
 const fmt = (d: Date) =>
@@ -36,16 +40,15 @@ async function remindAssignees(now: Date): Promise<number> {
     where: { status: { in: OPEN }, dueAt: { lte: new Date(now.getTime() + DAY_MS) }, assignee: { active: true } },
     select: { id: true, title: true, assigneeId: true, dueAt: true, dueSoonSentAt: true, overdueSentOn: true },
   });
-  const { day } = vnClock(now);
   let sent = 0;
   for (const t of tasks) {
     const kind = reminderFor(t, now);
     if (!kind) continue;
     const soon = kind === "DUE_SOON";
-    // Giữ chỗ trước rồi mới tạo tin: chạy chồng cũng không gửi đôi.
+    // Giữ chỗ trước rồi mới tạo tin: chạy chồng cũng không gửi đôi (chỉ thắng nếu giá trị chưa đổi).
     const claim = await prisma.task.updateMany({
-      where: { id: t.id, ...(soon ? { dueSoonSentAt: null } : { OR: [{ overdueSentOn: null }, { overdueSentOn: { not: day } }] }) },
-      data: soon ? { dueSoonSentAt: now } : { overdueSentOn: day },
+      where: { id: t.id, ...(soon ? { dueSoonSentAt: null } : { overdueSentOn: t.overdueSentOn }) },
+      data: soon ? { dueSoonSentAt: now } : { overdueSentOn: now.toISOString() },
     });
     if (claim.count !== 1) continue;
     await prisma.notification.create({

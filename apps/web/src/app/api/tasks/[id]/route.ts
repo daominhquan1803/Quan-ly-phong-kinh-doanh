@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma, prisma } from "@hoanggia/db";
 import { z } from "zod";
 import { isSystemAdmin, requireSession } from "@/lib/rbac";
-import { MAX_TASK_FILES, UNKNOWN_DATE_REASON, allowedFrom, evidenceError, hasUnknownPhoto, photoDateFlag, vnDay, type TaskAction } from "@/lib/tasks";
+import { MAX_TASK_FILES, UNKNOWN_DATE_REASON, allowedFrom, evidenceError, hasUnknownPhoto, needsPhotoDate, photoDateFlag, vnDay, type TaskAction } from "@/lib/tasks";
 import { TaskError, errorResponse, fmtDue, notifyTask } from "@/lib/tasks-server";
 
 export const dynamic = "force-dynamic";
@@ -113,7 +113,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       } else if (body.action === "approve" || body.action === "return") {
         if (!pending) throw new TaskError("Không có báo cáo đang chờ duyệt", 409);
         const approved = body.action === "approve";
-        if (approved && hasUnknownPhoto(pending.files)) throw new TaskError(`${UNKNOWN_DATE_REASON}: không duyệt được, hãy Trả lại`, 409);
+        if (approved && needsPhotoDate(task.type) && hasUnknownPhoto(pending.files)) throw new TaskError(`${UNKNOWN_DATE_REASON}: không duyệt được, hãy Trả lại`, 409);
         if (body.action === "approve") await move({ status: "APPROVED", approvedAt: now }, body.note);
         else {
           await move(
