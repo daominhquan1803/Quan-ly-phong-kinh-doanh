@@ -11,8 +11,9 @@ export default async function LoginPage() {
   return (
     <div className="force-dark min-h-screen flex bg-[#090a0f] text-white relative overflow-hidden">
       {/* Background ambient lighting */}
-      <div className="absolute top-0 left-1/4 w-96 h-96 bg-brandRed-600/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-0 left-1/4 w-96 h-96 bg-brandRed-600/10 rounded-full blur-3xl login-drift pointer-events-none" />
+      <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl login-drift pointer-events-none" />
+      <div aria-hidden className="login-grid absolute inset-0 pointer-events-none" />
 
       {/* Hero Image Section — Hoang Gia Factory banner */}
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden border-r border-white/10">

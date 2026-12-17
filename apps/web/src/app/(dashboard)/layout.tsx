@@ -4,6 +4,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 import { Toaster } from "@/components/ux/toast";
 import { ConfirmHost } from "@/components/ux/confirm";
+import { CardSpotlight } from "@/components/ux/CardSpotlight";
 
 export default async function DashboardLayout({
   children,
@@ -15,7 +16,7 @@ export default async function DashboardLayout({
   if (!session?.user) redirect("/login");
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="app-bg flex min-h-screen bg-gray-50">
       <Sidebar role={session?.user?.role} accessLevel={session?.user?.accessLevel} />
       <div className="flex flex-1 flex-col min-w-0">
         <Header userName={session?.user?.name ?? undefined} role={session?.user?.role} accessLevel={session?.user?.accessLevel} />
@@ -23,6 +24,7 @@ export default async function DashboardLayout({
       </div>
       <Toaster />
       <ConfirmHost />
+      <CardSpotlight />
     </div>
   );
 }
