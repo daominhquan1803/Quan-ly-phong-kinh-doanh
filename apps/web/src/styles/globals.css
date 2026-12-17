@@ -199,7 +199,7 @@
 @media (prefers-reduced-motion: reduce) { .key-blink-red, .key-blink-yellow { animation: none; } }
 
 /* Nâng cấp giao diện chung: vào trang mượt, lưới chấm mờ làm nền, thẻ KPI nhấc nhẹ khi rê chuột. */
-.page-enter { animation: page-enter 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.page-enter { animation: page-enter 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 @keyframes page-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 .app-bg {
