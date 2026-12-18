@@ -11,9 +11,7 @@ import {
   PRIORITY_LABEL,
   STATUS_LABEL,
   TYPE_LABEL,
-  UNKNOWN_DATE_REASON,
   canDo,
-  hasUnknownPhoto,
   needsPhotoDate,
   isOverdue,
   takenDateFrom,
@@ -194,8 +192,8 @@ function SubmitForm({ id, type, onDone }: { id: string; type: TaskType; onDone: 
         </button>
       )}
       {undated.length > 0 && (
-        <p role="alert" className="text-xs text-alert">
-          {undated.map((f) => f.fileName).join(", ")}: không rõ ngày chụp, sẽ KHÔNG được duyệt. Chụp bằng camera, hoặc gửi file ảnh chụp màn hình gốc (tên file có ngày).
+        <p role="alert" className="text-xs text-amber-400">
+          {undated.map((f) => f.fileName).join(", ")}: không rõ ngày chụp. Nên chụp bằng camera hoặc gửi file ảnh chụp màn hình gốc (tên file có ngày) để dễ duyệt.
         </p>
       )}
       <input
@@ -239,8 +237,6 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
   }
 
   const t = data?.task;
-  const pending = t?.reports.find((r) => r.approved === null);
-  const blocked = !!pending && !!t && needsPhotoDate(t.type) && hasUnknownPhoto(pending.files);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={onClose}>
@@ -306,20 +302,19 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
 
             {data.manager && canDo("approve", t.status) && (
               <div className="space-y-2 rounded-xl border border-white/10 p-3">
-                {blocked && <p className="text-xs text-alert">{UNKNOWN_DATE_REASON}: không duyệt được. Bấm Trả lại.</p>}
-                <textarea aria-label="Lý do trả lại" rows={2} value={note || (blocked ? UNKNOWN_DATE_REASON : "")} onChange={(e) => setNote(e.target.value)} placeholder="Lý do trả lại (bắt buộc khi trả)" className={INPUT} />
+                <textarea aria-label="Lý do trả lại" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Lý do trả lại (bắt buộc khi trả)" className={INPUT} />
                 <label className="block text-xs text-muted2">
                   Hạn mới (bỏ trống nếu giữ hạn cũ)
                   <input type="datetime-local" value={newDue} onChange={(e) => setNewDue(e.target.value)} className={INPUT} />
                 </label>
                 <div className="flex gap-2">
-                  <button type="button" disabled={blocked} className={BTN_MAIN} onClick={() => act({ action: "approve" })}>
+                  <button type="button" className={BTN_MAIN} onClick={() => act({ action: "approve" })}>
                     Đạt
                   </button>
                   <button
                     type="button"
                     className={BTN}
-                    onClick={() => act({ action: "return", note: note || (blocked ? UNKNOWN_DATE_REASON : ""), ...(newDue ? { dueAt: new Date(newDue).toISOString() } : {}) })}
+                    onClick={() => act({ action: "return", note, ...(newDue ? { dueAt: new Date(newDue).toISOString() } : {}) })}
                   >
                     Trả lại
                   </button>

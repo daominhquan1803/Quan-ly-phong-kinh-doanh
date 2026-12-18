@@ -24,7 +24,6 @@ export const TYPE_LABEL: Record<TaskType, string> = {
 };
 export const PRIORITY_LABEL: Record<TaskPriority, string> = { NORMAL: "Thường", HIGH: "Cao", URGENT: "Gấp" };
 export const FLAG_LABEL: Record<DateFlag, string> = { OK: "Ảnh đúng ngày", STALE: "Nghi ảnh cũ", UNKNOWN: "Không rõ ngày chụp" };
-export const UNKNOWN_DATE_REASON = "Ảnh không rõ ngày chụp";
 
 export const MAX_TASK_FILES = 5;
 export const MAX_TASK_FILE_BYTES = 5 * 1024 * 1024;
@@ -105,10 +104,8 @@ export function evidenceError(type: TaskType, e: Evidence): string | null {
   return null;
 }
 
-/** Anh Quân chốt 14/12/2026: bản báo có ảnh không rõ ngày chụp thì không được duyệt. */
 /** Việc Báo giá: anh kiểm tra trực tiếp trên app báo giá, ảnh không cần ngày chụp. */
 export const needsPhotoDate = (type: TaskType) => type !== "QUOTE";
-export const hasUnknownPhoto =(files: { dateFlag: DateFlag | null }[]) => files.some((f) => f.dateFlag === "UNKNOWN");
 
 export interface StatTask {
   assigneeId: string;

@@ -2,7 +2,7 @@
 
 Ngày 14/12/2026. Trạng thái: **anh Quân đã duyệt ngày 14/12/2026.**
 
-**Chốt khác đề xuất, điểm 1:** bản báo có ảnh "Không rõ ngày chụp" **không được duyệt**. Nút Đạt bị khóa; anh bấm Trả lại, lý do điền sẵn "Ảnh không rõ ngày chụp". App cảnh báo NV ngay khi tải ảnh lên. Ảnh chụp màn hình có ngày trong tên file vẫn tính là có ngày. Ảnh "Nghi ảnh cũ" chỉ gắn nhãn, anh tự quyết. Các điểm 2–5 theo đề xuất.
+**Chốt khác đề xuất, điểm 1 (cập nhật 18/12/2026):** không chặn duyệt khi báo cáo có ảnh `"Không rõ ngày chụp"`. Dưới ảnh vẫn gắn nhãn `"Không rõ ngày chụp"` để anh tham khảo; nút **Đạt** luôn mở và ô lý do **Trả lại** để trống cho anh tự nhập. App nhắc nhẹ NV khi tải ảnh thiếu ngày (riêng việc Báo giá không nhắc). Ảnh `"Nghi ảnh cũ"` chỉ gắn nhãn, anh tự quyết. Các điểm 2–5 theo đề xuất. (Xem thêm `docs/superpowers/specs/2026-12-18-giao-viec-bo-chan-anh-thieu-ngay-design.md`.)
 
 ## 0. Năm điểm anh cần chốt
 
