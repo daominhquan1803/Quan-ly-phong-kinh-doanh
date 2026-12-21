@@ -120,7 +120,7 @@ export function Sidebar({ role, accessLevel }: { role?: "ADMIN" | "SALES"; acces
   return (
     <aside
       className={cn(
-        "ux u417 hidden md:flex md:flex-col shrink-0 bg-navy-900/95 backdrop-blur-2xl border-r border-gray-200/80 text-ink select-none",
+        "ux u417 force-dark hidden md:flex md:flex-col shrink-0 md:sticky md:top-3 md:m-3 md:mr-0 md:h-[calc(100vh-1.5rem)] md:self-start overflow-hidden rounded-3xl bg-navy-900/95 backdrop-blur-2xl border border-gray-200/80 shadow-card text-ink select-none",
         rail ? "is-rail md:w-[68px]" : "md:w-64"
       )}
     >
@@ -133,9 +133,9 @@ export function Sidebar({ role, accessLevel }: { role?: "ADMIN" | "SALES"; acces
         <div className="u417-lb leading-tight">
           <div className="flex items-center gap-1.5">
             <p className="font-bold text-sm tracking-wider text-ink">HOÀNG GIA</p>
-            <span className="flex h-1.5 w-1.5 rounded-full bg-amber-500 shadow-[0_0_6px_#E0A327]"></span>
+            <span className="flex h-1.5 w-1.5 rounded-full bg-[rgb(var(--c-mint-500))] shadow-[0_0_6px_rgb(var(--c-mint-500))]"></span>
           </div>
-          <p className="text-[11px] font-medium text-amber-500/90">Quản lý phòng kinh doanh</p>
+          <p className="text-[11px] font-medium text-[rgb(var(--c-mint-500))]">Quản lý phòng kinh doanh</p>
         </div>
       </div>
 

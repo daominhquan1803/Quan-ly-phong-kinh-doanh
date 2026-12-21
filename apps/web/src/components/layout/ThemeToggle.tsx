@@ -2,6 +2,7 @@
 // Lucian UX/UI Prompt #447 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#447
 
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import "@/components/ux/lucian.css";
 
 /** Công tắc ngày / đêm. Chủ đề lưu ở localStorage("theme") và áp bằng class "light" trên
@@ -13,17 +14,43 @@ export function ThemeToggle() {
     setLight(document.documentElement.classList.contains("light"));
   }, []);
 
-  function toggle() {
-    const next = !light;
-    // Mờ chéo màu ngắn khi đổi chủ đề (class gỡ sau 0,4 giây để không làm chậm hiệu ứng rê chuột về sau).
-    document.documentElement.classList.add("theme-fade");
-    setTimeout(() => document.documentElement.classList.remove("theme-fade"), 400);
+  function apply(next: boolean) {
     document.documentElement.classList.toggle("light", next);
     try {
       localStorage.setItem("theme", next ? "light" : "dark");
     } catch {
       // trình duyệt chặn localStorage: vẫn đổi được cho phiên hiện tại
     }
+  }
+
+  function toggle(e: React.MouseEvent<HTMLButtonElement>) {
+    const next = !light;
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (doc.startViewTransition && !reduce) {
+      // Vòng tròn sáng/tối loang ra từ nút công tắc (View Transition API của Chrome/Edge).
+      const r = e.currentTarget.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const t = doc.startViewTransition(() => {
+        flushSync(() => setLight(next));
+        apply(next);
+      });
+      t.ready
+        .then(() =>
+          document.documentElement.animate(
+            { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+            { duration: 800, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
+          )
+        )
+        .catch(() => undefined);
+      return;
+    }
+    // Trình duyệt không hỗ trợ: mờ chéo màu ngắn (class gỡ sau 0,4 giây để không làm chậm hiệu ứng rê chuột về sau).
+    document.documentElement.classList.add("theme-fade");
+    setTimeout(() => document.documentElement.classList.remove("theme-fade"), 400);
+    apply(next);
     setLight(next);
   }
 
