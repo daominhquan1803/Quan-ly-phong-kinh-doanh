@@ -41,6 +41,8 @@
     --c-red-500: 255 59 71;
     --c-alert: 255 59 71;
     --c-success: 34 179 120;
+    --c-mint-500: 79 209 174;
+    --c-mint-300: 140 232 208;
 
     --shadow-card: 0 1px 0 0 rgba(255, 255, 255, 0.03) inset, 0 10px 24px -12px rgba(0, 0, 0, 0.55);
     --scroll-track: rgba(10, 20, 36, 0.6);
@@ -50,7 +52,7 @@
   /* ===== Chủ đề SÁNG — bật bằng class "light" trên <html> (nút Sáng/Tối ở thanh đầu trang) ===== */
   html.light {
     color-scheme: light;
-    --background: 220 30% 97%;
+    --background: 226 44% 96%;
     --foreground: 222 47% 11%;
     --border: 217 25% 85%;
 
@@ -86,6 +88,8 @@
     --c-red-500: 217 30 46;
     --c-alert: 217 30 46;
     --c-success: 15 157 103;
+    --c-mint-500: 4 150 125;
+    --c-mint-300: 52 199 160;
 
     --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -10px rgba(15, 23, 42, 0.18);
     --scroll-track: rgba(226, 232, 240, 0.7);
@@ -124,7 +128,7 @@
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(224, 163, 39, 0.4);
+    background: rgb(var(--c-mint-500) / 0.45);
   }
 }
 
@@ -152,14 +156,14 @@
     @apply rounded-2xl border border-gray-200/80 bg-navy-900/60 shadow-card backdrop-blur-xl;
   }
   .glass-card-hover {
-    @apply transition-all duration-300 hover:border-amber-500/40 hover:shadow-[0_8px_30px_rgba(224,163,39,0.12)];
+    @apply transition-all duration-300 hover:border-[rgb(var(--c-mint-500)/0.4)] hover:shadow-[0_8px_30px_rgb(var(--c-mint-500)/0.14)];
   }
 
   .kpi-card {
     @apply relative overflow-hidden rounded-2xl border border-gray-200/80 bg-gradient-to-br from-navy-900/90 via-gray-100/70 to-navy-900/90 p-5 shadow-card backdrop-blur-xl transition-all duration-300;
   }
   .kpi-card--navy {
-    @apply hover:border-amber-500/40 hover:shadow-[0_8px_30px_rgba(224,163,39,0.12)];
+    @apply hover:border-[rgb(var(--c-mint-500)/0.4)] hover:shadow-[0_8px_30px_rgb(var(--c-mint-500)/0.14)];
   }
   .kpi-card--red {
     @apply border-brandRed-600/40 bg-gradient-to-br from-navy-900/90 via-brandRed-50/10 to-navy-900/90 hover:border-brandRed-600 hover:shadow-[0_8px_30px_rgba(200,16,46,0.2)];
@@ -172,7 +176,7 @@
   }
 
   .input {
-    @apply text-sm rounded-xl border border-gray-200/80 bg-navy-50/80 py-2.5 px-3.5 w-full text-ink placeholder:text-muted2/60 transition-all focus:border-amber-500 focus:bg-navy-50 focus:outline-none focus:ring-1 focus:ring-amber-500;
+    @apply text-sm rounded-xl border border-gray-200/80 bg-navy-50/80 py-2.5 px-3.5 w-full text-ink placeholder:text-muted2/60 transition-all focus:border-[rgb(var(--c-mint-500))] focus:bg-navy-50 focus:outline-none focus:ring-1 focus:ring-[rgb(var(--c-mint-500))];
   }
 }
 
@@ -204,13 +208,18 @@
 
 .app-bg {
   background-image:
-    radial-gradient(60rem 28rem at 85% -10%, rgb(var(--c-amber-500) / 0.07), transparent 70%),
+    radial-gradient(60rem 28rem at 85% -10%, rgb(var(--c-mint-500) / 0.08), transparent 70%),
+    radial-gradient(50rem 26rem at 5% 110%, rgb(107 124 255 / 0.10), transparent 70%),
     radial-gradient(rgb(var(--c-gray-500) / 0.14) 1px, transparent 1px);
-  background-size: auto, 22px 22px;
+  background-size: auto, auto, 22px 22px;
   background-attachment: fixed;
 }
 
 .kpi-card:hover, .glass-card-hover:hover { transform: translateY(-2px); }
+
+/* Giao diện navy – ngọc: thẻ bo tròn lớn hơn, đổ bóng mềm. */
+.glass-card, .kpi-card { border-radius: 1.5rem; }
+html.light .glass-card, html.light .kpi-card { background: rgb(var(--c-card)); }
 
 @media (prefers-reduced-motion: reduce) {
   .page-enter { animation: none; }
@@ -230,7 +239,7 @@
 /* Đèn rọi theo chuột trên thẻ (Magic UI "magic card"): biến --mx/--my do CardSpotlight đặt. */
 :is(.kpi-card, .relative[class*="rounded-2xl"][class*="backdrop-blur"])::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.3s;
-  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(var(--c-amber-500) / 0.12), transparent 70%);
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(var(--c-mint-500) / 0.12), transparent 70%);
 }
 :is(.kpi-card, .relative[class*="rounded-2xl"][class*="backdrop-blur"]):hover::after { opacity: 1; }
 
@@ -238,7 +247,7 @@
 
 /* Bảng dữ liệu dùng chung: hàng sáng nhẹ khi rê chuột, hiện dần khi tải; ô số thẳng cột. */
 tbody tr { transition: background-color 0.15s; }
-tbody tr:hover { background-color: rgb(var(--c-amber-500) / 0.06); }
+tbody tr:hover { background-color: rgb(var(--c-mint-500) / 0.07); }
 tbody tr { animation: row-in 0.3s ease-out both; }
 @keyframes row-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { tbody tr { animation: none; } }
@@ -262,3 +271,25 @@ tbody tr { animation: row-in 0.3s ease-out both; }
 /* Đổi sáng/tối: màu chuyển mượt trong 0,35 giây (class theme-fade do ThemeToggle bật tạm). */
 html.theme-fade, html.theme-fade * { transition: background-color 0.35s, color 0.35s, border-color 0.35s !important; }
 @media (prefers-reduced-motion: reduce) { html.theme-fade, html.theme-fade * { transition: none !important; } }
+
+/* Đổi sáng/tối bằng vòng tròn loang (ThemeToggle chạy animation clip-path cho ảnh "mới"). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+
+/* Vào trang: tiêu đề từ mờ thành nét, các khối hiện lần lượt từ trên xuống (kiểu bản mẫu Code XR).
+   Trang có một khối bao ngoài thì xếp lớp theo con của khối đó; trang có nhiều khối rời thì theo từng khối. */
+.page-enter > :only-child > *, .page-enter > :not(:only-child) { animation: card-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.page-enter > :only-child > :nth-child(1), .page-enter > :not(:only-child):nth-child(1) { animation-delay: 0.08s; }
+.page-enter > :only-child > :nth-child(2), .page-enter > :not(:only-child):nth-child(2) { animation-delay: 0.2s; }
+.page-enter > :only-child > :nth-child(3), .page-enter > :not(:only-child):nth-child(3) { animation-delay: 0.32s; }
+.page-enter > :only-child > :nth-child(4), .page-enter > :not(:only-child):nth-child(4) { animation-delay: 0.44s; }
+.page-enter > :only-child > :nth-child(5), .page-enter > :not(:only-child):nth-child(5) { animation-delay: 0.56s; }
+.page-enter > :only-child > :nth-child(n+6), .page-enter > :not(:only-child):nth-child(n+6) { animation-delay: 0.68s; }
+@keyframes card-in { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } }
+.page-enter h1 { animation: title-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes title-in { from { opacity: 0; filter: blur(10px); } }
+@media (prefers-reduced-motion: reduce) {
+  .page-enter > :only-child > *, .page-enter > :not(:only-child), .page-enter h1 { animation: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
+}
