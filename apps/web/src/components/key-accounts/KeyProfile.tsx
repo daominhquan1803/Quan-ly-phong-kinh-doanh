@@ -9,7 +9,7 @@ import { REASON_LABEL, ROLE_LABEL, type ContactRole } from "@/lib/key-account";
 import { getJson, useSend } from "./api";
 import { SimpleForm } from "./SimpleForm";
 import { ContactsTab } from "./ContactsTab";
-import { PlanTab } from "./PlanTab";
+import { PlanTab, isOverdue, type Action } from "./PlanTab";
 import { IssuesTab } from "./IssuesTab";
 import { PurchasesTab } from "./PurchasesTab";
 import { NotesTab } from "./NotesTab";
@@ -27,6 +27,8 @@ export function KeyProfile({ id }: { id: string }) {
   const router = useRouter();
   const send = useSend(["key-info", "key-accounts"]);
   const { data: info, error } = useQuery({ queryKey: ["key-info", id], queryFn: () => getJson<Info>(`/api/key-accounts/${id}`) });
+  // Cùng queryKey với PlanTab nên dùng chung cache, không gọi API hai lần.
+  const actions = useQuery({ queryKey: ["key-actions", id], queryFn: () => getJson<{ actions: Action[] }>(`/api/key-accounts/${id}/actions`) });
   if (error) return <p className="text-sm text-alert">{(error as Error).message}</p>;
   if (!info) return <p className="text-sm text-muted-foreground">Đang tải...</p>;
   const p = { id, info };
@@ -36,6 +38,7 @@ export function KeyProfile({ id }: { id: string }) {
       <h1 className="text-xl font-bold text-ink">{info.customer.customerName}</h1>
       <div className="overflow-x-auto">
         <UxTabs<Tab> label="Hồ sơ khách trọng điểm" value={tab} onChange={setTab}
+          alerts={actions.data?.actions.some(isOverdue) ? ["plan"] : []}
           tabs={[["overview", "Tổng quan"], ["attention", "Lưu ý quan trọng"], ["contacts", "Người liên hệ"], ["plan", "Mục tiêu & việc"], ["care", "Chăm sóc"], ["issues", "Vấn đề"], ["purchases", "Mua hàng"], ["notes", "Chỉ đạo"]]} />
       </div>
       {tab !== "attention" && info.attentions.length > 0 && (
