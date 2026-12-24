@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import "./lucian.css";
 
 /** Thanh chuyển tab có con trượt. Bàn phím: mũi tên trái/phải, Home, End. */
-export function UxTabs<K extends string>({ tabs, value, onChange, label }: { tabs: [K, string][]; value: K; onChange: (key: K) => void; label: string }) {
+export function UxTabs<K extends string>({ tabs, value, onChange, label, alerts }: { tabs: [K, string][]; value: K; onChange: (key: K) => void; label: string; alerts?: K[] }) {
   const list = useRef<HTMLDivElement>(null);
   const last = useRef(0);
 
@@ -43,7 +43,7 @@ export function UxTabs<K extends string>({ tabs, value, onChange, label }: { tab
       <div ref={list} className="u416-tl" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
         <span className="u416-th" aria-hidden="true" />
         {tabs.map(([k, text]) => (
-          <button key={k} type="button" role="tab" className="u416-tab" aria-selected={k === value} tabIndex={k === value ? 0 : -1} onClick={() => onChange(k)}>
+          <button key={k} type="button" role="tab" className={alerts?.includes(k) ? "u416-tab !text-alert" : "u416-tab"} aria-selected={k === value} tabIndex={k === value ? 0 : -1} onClick={() => onChange(k)}>
             {text}
           </button>
         ))}

@@ -8,7 +8,10 @@ import { SimpleForm } from "./SimpleForm";
 import type { Info } from "./KeyProfile";
 
 type Goal = { id: string; year: number; quarter: number; type: GoalType; target: number; deadline: string; basis: string; status: keyof typeof GOAL_STATUS_LABEL; result: string | null; progress: { actual: number | null; lastYear: number | null; achieved: boolean | null } };
-type Action = { id: string; content: string; dueDate: string; status: "OPEN" | "DONE"; result: string | null; assignee: { name: string }; dueHistory: { from: string; reason: string }[] };
+export type Action = { id: string; content: string; dueDate: string; status: "OPEN" | "DONE"; result: string | null; assignee: { name: string }; dueHistory: { from: string; reason: string }[] };
+
+/** Việc đang mở, hạn trước hôm nay. */
+export const isOverdue = (a: Action) => a.status === "OPEN" && Date.parse(a.dueDate) < new Date().setHours(0, 0, 0, 0);
 
 export function PlanTab({ id, info }: { id: string; info: Info }) {
   const base = `/api/key-accounts/${id}`;
@@ -68,9 +71,9 @@ export function PlanTab({ id, info }: { id: string; info: Info }) {
         <h2 className="font-semibold text-ink">Việc cần làm</h2>
         {actions.data && !actions.data.actions.some((a) => a.status === "OPEN") && <p className="text-sm text-alert">Không có việc đang mở — phải có ít nhất 1.</p>}
         {actions.data?.actions.map((a) => (
-          <div key={a.id} className={`rounded-xl border border-gray-200/30 p-3 text-sm text-ink ${a.status === "DONE" ? "opacity-60" : ""}`}>
+          <div key={a.id} className={`rounded-xl border p-3 text-sm text-ink ${isOverdue(a) ? "border-alert bg-alert/10" : "border-gray-200/30"} ${a.status === "DONE" ? "opacity-60" : ""}`}>
             <p>{a.content}</p>
-            <p className="text-muted-foreground">{a.assignee.name} · hạn {formatDateVN(a.dueDate)}{a.dueHistory.length > 0 && ` · đã đổi hạn ${a.dueHistory.length} lần (hạn đầu ${formatDateVN(a.dueHistory[0].from)})`}</p>
+            <p className="text-muted-foreground">{a.assignee.name} · hạn {formatDateVN(a.dueDate)}{isOverdue(a) && <span className="font-semibold text-alert"> · Quá hạn</span>}{a.dueHistory.length > 0 && ` · đã đổi hạn ${a.dueHistory.length} lần (hạn đầu ${formatDateVN(a.dueHistory[0].from)})`}</p>
             {a.result && <p>Kết quả: {a.result}</p>}
             {info.canEdit && a.status === "OPEN" && <p className="mt-1 flex gap-4 text-xs text-amber-400"><button onClick={() => closeAction(a)}>Đóng việc</button><button onClick={() => moveDue(a)}>Đổi hạn</button></p>}
           </div>
