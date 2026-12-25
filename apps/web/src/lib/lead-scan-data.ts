@@ -2,6 +2,7 @@
  * Lớp dữ liệu Lead quét MXH / khách tiềm năng: nhập file Excel từ Google Sheet, báo cáo, Lead MXH theo tuần trong Kế hoạch tuần.
  * Luật ghi nhận + phân loại: xem lead-scan.ts.
  */
+import { fetchLeadSheetXlsx } from "./lead-sheet-source";
 import * as XLSX from "xlsx";
 import { prisma } from "@hoanggia/db";
 import {
@@ -385,17 +386,18 @@ export async function importLeadWorkbook(buffer: Buffer): Promise<LeadImportSumm
   };
 }
 
-/** Sheet "Theo dõi khách tiềm năng - PKD1 Hoàng Gia". Đọc qua link xuất xlsx như sheet Báo giá (cần bật chia sẻ "Bất kỳ ai có link đều xem được"). */
+/** Sheet "Theo dõi khách tiềm năng - PKD1 Hoàng Gia". Đọc qua Apps Script riêng tư nếu có cấu hình, không thì qua link xuất xlsx công khai (xem lead-sheet-source.ts). */
 const LEAD_SHEET_ID = process.env.LEAD_SHEET_ID || "1h08GeQqVJInBD5niuHffTgb3BkxV6cDMmxKscBiLlUE";
 
 /** Kéo sheet từ Google và nhập (cập nhật theo khoá nguồn). Ném Error có thông báo tiếng Việt nếu không tải được. */
 export async function syncLeadSheet(): Promise<LeadImportSummary> {
-  const res = await fetch(`https://docs.google.com/spreadsheets/d/${LEAD_SHEET_ID}/export?format=xlsx`, { signal: AbortSignal.timeout(120_000), redirect: "follow" });
-  const type = res.headers.get("content-type") ?? "";
-  if (!res.ok || type.includes("text/html")) {
-    throw new Error(`Không đọc được Google Sheet (HTTP ${res.status}) — sheet cần bật chia sẻ "Bất kỳ ai có link đều xem được" (quyền Người xem).`);
-  }
-  return importLeadWorkbook(Buffer.from(await res.arrayBuffer()));
+  const buf = await fetchLeadSheetXlsx({
+    sheetId: LEAD_SHEET_ID,
+    exportUrl: process.env.LEAD_SHEET_EXPORT_URL,
+    exportToken: process.env.LEAD_SHEET_EXPORT_TOKEN,
+    publicFallback: process.env.LEAD_SHEET_PUBLIC_FALLBACK !== "0",
+  });
+  return importLeadWorkbook(buf);
 }
 
 export interface IncompleteRow {
