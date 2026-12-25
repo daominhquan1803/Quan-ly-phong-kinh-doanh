@@ -10,9 +10,11 @@ export function formatCurrencyVND(value: number | string): string {
   return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(n);
 }
 
-/** Đơn giá: giữ đủ số lẻ như AMIS (vd 0,0169) — formatCurrencyVND làm tròn về đồng. */
-export function formatUnitPriceVND(value: number | string): string {
-  return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 6 }).format(Number(value));
+/** Đơn giá: giữ đủ số lẻ và đúng loại tiền như AMIS (vd "0,0169 USD") — formatCurrencyVND làm tròn về đồng. */
+export function formatUnitPrice(value: number | string, currency = "VND"): string {
+  const digits = { maximumFractionDigits: 6 };
+  if (currency !== "VND") return `${new Intl.NumberFormat("vi-VN", digits).format(Number(value))} ${currency}`;
+  return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", ...digits }).format(Number(value));
 }
 
 /** Rút gọn tiền cho thẻ KPI hẹp: ≥ 1 tỷ -> "3,942 tỷ", ≥ 1 triệu -> "512,3 tr", nhỏ hơn giữ số đầy đủ.

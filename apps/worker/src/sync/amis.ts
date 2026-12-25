@@ -51,6 +51,8 @@ export interface AmisSaleOrder {
   delivery_status: string | null;
   revenue_status: string | null; // "Tình trạng ghi doanh số": Bản nháp | Đề nghị ghi | Đã ghi | Huỷ ghi
   sale_order_amount: number | null;
+  currency_type?: string | null;
+  exchange_rate?: number | null;
   total_summary: number | null;
   // Giá trị hàng đã giao cộng dồn — dùng để tính "còn lại chưa giao" cho đơn giao 1 phần.
   total_amount_delivered_summary: number | null;
@@ -294,6 +296,9 @@ async function upsertOrderFromAmis(o: AmisSaleOrder, managedCodes: Set<string>):
     actualDeliveryDate: o.delivery_date ? new Date(o.delivery_date) : null,
     status: o.is_deleted ? OrderStatus.CANCELLED : mapAmisStatus(o.delivery_status, o.status),
     totalValue: orderValueExcludingSamples(o),
+    // "price" trên dòng hàng theo ngoại tệ, còn total/sale_order_amount AMIS đã quy ra VND.
+    currency: o.currency_type || "VND",
+    exchangeRate: o.currency_type && o.currency_type !== "VND" ? o.exchange_rate || 1 : 1,
     deliveredValue: o.total_amount_delivered_summary ?? 0,
     poCode,
     rawData: o as object,

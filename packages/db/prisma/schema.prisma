@@ -426,6 +426,9 @@ model Order {
   actualDeliveryDate       DateTime?
   status                   OrderStatus  @default(NEW)
   totalValue               Decimal      @default(0) @db.Decimal(18, 2)
+  // Loại tiền của đơn giá (AMIS "currency_type") và tỷ giá ra VND. totalValue/totalPrice luôn là VND.
+  currency                 String       @default("VND")
+  exchangeRate             Decimal      @default(1) @db.Decimal(18, 6)
   // Giá trị hàng đã giao cộng dồn — lấy từ field "total_amount_delivered_summary" của AMIS
   // CRM. Dùng để tính "giá trị còn lại chưa giao" (totalValue - deliveredValue) cho các đơn
   // giao một phần, thay vì tính cả giá trị đơn vào phần quá hạn/sắp đến hạn. Mặc định 0 cho

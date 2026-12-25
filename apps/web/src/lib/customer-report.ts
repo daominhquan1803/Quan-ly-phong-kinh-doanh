@@ -154,7 +154,7 @@ export async function buildCustomerReport(options: { employeeId?: string; custom
       FROM orders WHERE status <> 'CANCELLED' AND "orderDate" IS NOT NULL GROUP BY 1, 2`,
     prisma.orderItem.findMany({
       where: { isSample: false, order: { orderDate: { gte: since12 }, status: { not: "CANCELLED" } } },
-      select: { itemCode: true, itemName: true, quantity: true, unitPrice: true, order: { select: { customerCode: true, customerName: true } } },
+      select: { itemCode: true, itemName: true, quantity: true, unitPrice: true, order: { select: { customerCode: true, customerName: true, exchangeRate: true } } },
     }),
     prisma.$queryRaw<{ code: string | null; name: string; addr: string | null }[]>`
       SELECT DISTINCT ON (coalesce("customerCode", "customerName")) "customerCode" code, "customerName" name,
@@ -202,7 +202,7 @@ export async function buildCustomerReport(options: { employeeId?: string; custom
   const unclassified = new Map<string, { itemCode: string | null; itemName: string; value12: number }>();
   for (const it of items) {
     const id = idOf(it.order.customerCode, it.order.customerName);
-    const v = Number(it.quantity) * Number(it.unitPrice);
+    const v = Number(it.quantity) * Number(it.unitPrice) * Number(it.order.exchangeRate);
     const g = classifyItem(it, { override: it.itemCode ? ovOf.get(it.itemCode) : null, category: it.itemCode ? catOf.get(it.itemCode) : null });
     // Mã anh đã xếp tay vào "Mặt hàng khác" thì không bắt xếp lại.
     if (g === "KHAC" && !(it.itemCode && ovOf.has(it.itemCode))) {
