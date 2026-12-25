@@ -89,7 +89,7 @@ export default async function ShipmentSlipDetailPage({ params }: { params: { id:
                     <td className="py-2.5 px-2.5 text-center text-gray-400">{it.unit ?? "—"}</td>
                     <td className="py-2.5 px-2.5 text-right font-mono text-gray-300">{it.qtyRequested?.toString() ?? "—"}</td>
                     <td className="py-2.5 px-2.5 text-right font-mono font-bold text-emerald-400">{it.qtyActual?.toString() ?? "—"}</td>
-                    <td className="py-2.5 px-2.5 text-right font-mono text-gray-300">{it.unitPrice != null ? Number(it.unitPrice).toLocaleString("vi-VN") : "—"}</td>
+                    <td className="py-2.5 px-2.5 text-right font-mono text-gray-300">{it.unitPrice != null ? Number(it.unitPrice).toLocaleString("vi-VN", { maximumFractionDigits: 6 }) : "—"}</td>
                     <td className="py-2.5 px-2.5 text-gray-300">{it.poCustomerItemCode ?? "—"}</td>
                     <td className="py-2.5 px-2.5 text-gray-300">{it.note ?? "—"}</td>
                   </tr>

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import { Search, X, Package, RefreshCw, Download, BarChart3, ChevronLeft, ChevronRight } from "lucide-react";
-import { cn, formatCurrencyVND, formatDateVN } from "@/lib/utils";
+import { cn, formatCurrencyVND, formatUnitPriceVND, formatDateVN } from "@/lib/utils";
 import { normalizeVN } from "@/lib/text-normalize";
 import { itemMatches } from "@/lib/item-match";
 import { EmptyState } from "@/components/ux/states";
@@ -96,7 +96,7 @@ function ItemDetailModal({ item, customer, onClose }: { item: ItemRow; customer:
                     <td className="px-3 py-2 text-ink">{l.customerName}</td>
                     <td className="px-3 py-2 text-muted-foreground">{formatDateVN(l.orderDate)}</td>
                     <td className="px-3 py-2 text-right text-ink">{l.quantity}</td>
-                    <td className="px-3 py-2 text-right text-muted-foreground">{formatCurrencyVND(l.unitPrice)}</td>
+                    <td className="px-3 py-2 text-right text-muted-foreground">{formatUnitPriceVND(l.unitPrice)}</td>
                     <td className="px-3 py-2 text-right font-mono text-ink">{formatCurrencyVND(l.totalPrice)}</td>
                   </tr>
                 ))}

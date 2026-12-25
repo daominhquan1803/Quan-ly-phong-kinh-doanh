@@ -502,7 +502,7 @@ model OrderItem {
   itemName           String
   unit               String?
   quantity           Decimal @default(0) @db.Decimal(14, 2)
-  unitPrice          Decimal @default(0) @db.Decimal(18, 2)
+  unitPrice          Decimal @default(0) @db.Decimal(18, 6)
   totalPrice         Decimal @default(0) @db.Decimal(18, 2)
   warehouse          String?
   poCustomerItemCode String?
@@ -592,7 +592,7 @@ model ShipmentSlipItem {
   poCustomerItemCode String? // "Số PO/Mã hàng của khách" trong file phiếu đi hàng
   note               String?
   // "Giá tiền" (đơn giá) trên dòng phiếu — chỉ để ghi nhận/xuất Excel, KHÔNG dùng để tính giá trị giao (giá trị giao lấy theo giá HĐ của dòng PO).
-  unitPrice          Decimal?     @db.Decimal(18, 2)
+  unitPrice          Decimal?     @db.Decimal(18, 6)
   // Admin bấm "Không cần PO" (hàng bù hao/tặng/đổi lỗi...) → không còn báo ở bảng "Dòng phiếu cần sửa" trang Phiếu đi hàng.
   issueIgnored       Boolean      @default(false)
   defectReplacements DefectReplacement[]
@@ -1433,8 +1433,8 @@ model PoTrackingLine {
   poDate                DateTime?
   poQuantity            Decimal?  @db.Decimal(14, 2)
   unit                  String?
-  actualPrice           Decimal?  @db.Decimal(18, 2) // "Giá thực"
-  contractPrice         Decimal?  @db.Decimal(18, 2) // "Giá HĐ"
+  actualPrice           Decimal?  @db.Decimal(18, 6) // "Giá thực"
+  contractPrice         Decimal?  @db.Decimal(18, 6) // "Giá HĐ"
   requestedDeliveryDate DateTime? // "Ngày Y/C giao"
   note                  String?
   statusRaw             String? // "Trạng thái" (đã trim) — vd "Kết thúc", "Đang thực hiện"

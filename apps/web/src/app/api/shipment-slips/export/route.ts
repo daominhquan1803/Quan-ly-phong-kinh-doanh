@@ -144,7 +144,7 @@ export async function GET(req: NextRequest) {
         } else if (c === 6) {
           cell.numFmt = QTY_FMT;
         } else if (c === 9) {
-          cell.numFmt = "#,##0.##";
+          cell.numFmt = "#,##0.######";
         } else if (c === 10 || c === 11) {
           cell.alignment = { wrapText: true, vertical: "top" };
         } else if (c === 0 || c === 5) {
