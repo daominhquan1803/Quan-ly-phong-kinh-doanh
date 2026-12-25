@@ -26,6 +26,7 @@ import {
   HeartHandshake,
   Star,
   ListTodo,
+  Sprout,
 } from "lucide-react";
 import { SidebarBanner } from "./SidebarBanner";
 import "@/components/ux/lucian.css";
@@ -38,6 +39,7 @@ export const NAV_ITEMS = [
   { href: "/giao-viec", label: "Giao việc", icon: ListTodo, adminOnly: false, group: "Làm việc hằng ngày" },
   { href: "/cham-soc", label: "Chăm sóc khách", icon: HeartHandshake, adminOnly: false, group: "Làm việc hằng ngày" },
   { href: "/khach-trong-diem", label: "Khách trọng điểm", icon: Star, adminOnly: false, group: "Làm việc hằng ngày" },
+  { href: "/khach-tiem-nang", label: "Khách tiềm năng", icon: Sprout, adminOnly: false, group: "Làm việc hằng ngày" },
   { href: "/business-trips", label: "Đăng ký đi công tác", icon: Briefcase, adminOnly: false, group: "Làm việc hằng ngày" },
   { href: "/customers", label: "Khách hàng", icon: Contact, adminOnly: false, group: "Khách hàng & bán hàng" },
   { href: "/quotes", label: "Báo giá", icon: Receipt, adminOnly: false, group: "Khách hàng & bán hàng" },

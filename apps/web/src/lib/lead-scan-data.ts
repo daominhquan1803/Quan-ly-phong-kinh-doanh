@@ -82,6 +82,30 @@ const prospectData = (p: ParsedProspect, batch: string) => ({
   importBatchId: batch,
 });
 
+/** Cột do agent/Sheet quản (tìm khách). Khách appOwned: chỉ cập nhật các cột này, cột NVKD nhập trên app không bị đè. */
+export function prospectAgentData(p: ParsedProspect, batch: string) {
+  return {
+    origin: p.origin,
+    foundDate: toDate(p.foundDate),
+    rank: p.rank,
+    score: p.score,
+    companyName: p.companyName,
+    taxCode: p.taxCode,
+    industry: p.industry,
+    area: p.area,
+    signal: p.signal,
+    products: p.products,
+    sourceNote: p.sourceNote,
+    importBatchId: batch,
+  };
+}
+
+/** Từ ngày LEAD_APP_CUTOVER (YYYY-MM-DD) khách MỚI từ Sheet do app quản; chưa đặt = giữ cách cũ (Sheet ghi đè). */
+export function newProspectOwnership(today: string, cutover = process.env.LEAD_APP_CUTOVER): { appOwned: boolean; receivedAt: Date | null } {
+  const on = !!cutover && /^\d{4}-\d{2}-\d{2}$/.test(cutover) && today >= cutover;
+  return { appOwned: on, receivedAt: on ? toDate(today) : null };
+}
+
 const logData = (l: ParsedLog) => ({ status: l.status, groups: l.groups, postsRead: l.postsRead, newPosts: l.newPosts, note: l.note });
 
 const localDate = (iso: string) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
@@ -322,8 +346,19 @@ export async function importLeadWorkbook(buffer: Buffer): Promise<LeadImportSumm
   for (const part of chunk(parsed.items, 100)) {
     await prisma.$transaction(part.map((i) => prisma.leadScanItem.upsert({ where: { sourceKey: i.sourceKey }, create: { sourceKey: i.sourceKey, ...fbData(i, batch) }, update: fbData(i, batch) })));
   }
+  // Khách đã chuyển sang nhập trên app: Sheet không còn là nguồn cho cột NVKD (anh Quân 25/12/2026).
+  const owned = new Set((await prisma.leadProspect.findMany({ where: { appOwned: true }, select: { sourceKey: true } })).map((r) => r.sourceKey));
+  const own = newProspectOwnership(new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10));
   for (const part of chunk(parsed.prospects, 100)) {
-    await prisma.$transaction(part.map((p) => prisma.leadProspect.upsert({ where: { sourceKey: p.sourceKey }, create: { sourceKey: p.sourceKey, ...prospectData(p, batch) }, update: prospectData(p, batch) })));
+    await prisma.$transaction(
+      part.map((p) =>
+        prisma.leadProspect.upsert({
+          where: { sourceKey: p.sourceKey },
+          create: { sourceKey: p.sourceKey, ...prospectData(p, batch), ...own },
+          update: owned.has(p.sourceKey) ? prospectAgentData(p, batch) : prospectData(p, batch),
+        })
+      )
+    );
   }
   for (const part of chunk(parsed.logs, 100)) {
     await prisma.$transaction(
@@ -333,7 +368,8 @@ export async function importLeadWorkbook(buffer: Buffer): Promise<LeadImportSumm
 
   const unmatched = new Set<string>();
   for (const r of [...parsed.items, ...parsed.prospects]) if (r.assigneeName && !r.assigneeId) unmatched.add(r.assigneeName);
-  const all = [...parsed.items, ...parsed.prospects];
+  // Dòng appOwned không còn sinh "khách mới liên hệ"/hồ sơ khách từ Sheet (dữ liệu NVKD nằm trên app).
+  const all = [...parsed.items, ...parsed.prospects.filter((p) => !owned.has(p.sourceKey))];
   const cands = all.flatMap((r) => (r.entry ? [r.entry] : []));
   const entries = await syncEntries(cands);
   const customers = await syncCustomers(cands);
