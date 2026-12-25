@@ -342,6 +342,10 @@ export async function importLeadWorkbook(buffer: Buffer): Promise<LeadImportSumm
   const parsed = parseLeadWorkbook(wb, buildEmployeeResolver(users, aliases), new Date().getFullYear());
   if (!parsed.sheets.length) throw new Error("Không nhận ra tab nào của sheet theo dõi khách tiềm năng (Hỏi hàng MXH / Theo dõi / Nhật ký quét / tự tìm)");
 
+  // Khách trùng đã xoá (lead_prospect_ignored): Sheet vẫn còn dòng này nhưng không nhập lại.
+  const ignored = new Set((await prisma.leadProspectIgnored.findMany({ select: { sourceKey: true } })).map((r) => r.sourceKey));
+  if (ignored.size) parsed.prospects = parsed.prospects.filter((p) => !ignored.has(p.sourceKey));
+
   const batch = `lead-${Date.now()}`;
   for (const part of chunk(parsed.items, 100)) {
     await prisma.$transaction(part.map((i) => prisma.leadScanItem.upsert({ where: { sourceKey: i.sourceKey }, create: { sourceKey: i.sourceKey, ...fbData(i, batch) }, update: fbData(i, batch) })));
