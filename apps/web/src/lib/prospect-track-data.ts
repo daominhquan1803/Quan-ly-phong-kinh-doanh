@@ -178,9 +178,12 @@ export async function applyAction(id: string, byId: string, a: z.infer<typeof ac
   }
 }
 
-/** Chốt chuyển: nhận 69 khách đang có trên Sheet về app, tính hạn từ `receivedAt`. Ngày liên hệ đã có trên Sheet được ghi thành bước đầu (đạt mốc 1). Chạy lại không đổi khách đã nhận. */
+/** Chốt chuyển: nhận khách đang có trên Sheet về app, tính hạn từ `receivedAt`. Ngày liên hệ đã có trên Sheet được ghi thành bước đầu (đạt mốc 1). Chạy lại không đổi khách đã nhận. */
 export async function adoptExisting(byId: string, receivedAt: string) {
-  const rows = await prisma.leadProspect.findMany({ where: { appOwned: false, assigneeId: { not: null } } });
+  // Chỉ lấy dòng của lần đồng bộ mới nhất: dòng lô cũ đã bị sửa tên/xoá trên Sheet, nhận vào sẽ thành thẻ đôi (anh Quân 25/12/2026).
+  const latest = await prisma.leadProspect.findFirst({ where: { importBatchId: { not: null } }, orderBy: { importBatchId: "desc" }, select: { importBatchId: true } });
+  if (!latest) return { adopted: 0 };
+  const rows = await prisma.leadProspect.findMany({ where: { appOwned: false, assigneeId: { not: null }, importBatchId: latest.importBatchId } });
   let adopted = 0;
   for (const p of rows) {
     const contacted = p.contactDate;
