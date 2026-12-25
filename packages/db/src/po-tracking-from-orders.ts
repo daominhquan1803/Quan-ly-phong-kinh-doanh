@@ -55,6 +55,11 @@ export function isStaleLineToClose(
 }
 
 
+/** Đơn giá VND của dòng PO: đơn ngoại tệ (vd USD 0,0169 × 25.000 = 422,5) phải quy đổi trước khi nhân số lượng. */
+export function toVndPrice(unitPrice: number, exchangeRate: number): number {
+  return Math.round(unitPrice * exchangeRate * 1e6) / 1e6;
+}
+
 /** So 2 ngày chỉ theo năm/tháng/ngày (bỏ giờ) — AMIS và Excel PO tracking có thể lưu cùng 1 ngày
  * lệch vài giây/giờ do quy đổi múi giờ khác nhau, so đúng cả giờ sẽ trượt oan khi thật ra là
  * cùng 1 ngày. */
@@ -75,6 +80,7 @@ export async function syncPoTrackingFromOrders(orderCodes?: string[]): Promise<S
       orderDate: true,
       expectedDeliveryDate: true,
       status: true,
+      exchangeRate: true,
       items: {
         select: { lineOrder: true, itemCode: true, itemName: true, quantity: true, unitPrice: true, totalPrice: true, unit: true, poCustomerItemCode: true, isSample: true },
         orderBy: { lineOrder: "asc" },
@@ -93,6 +99,7 @@ export async function syncPoTrackingFromOrders(orderCodes?: string[]): Promise<S
   for (const order of orders) {
     if (order.items.length === 0) continue;
     const poCode = order.orderCode;
+    const rate = Number(order.exchangeRate);
     const baselineClosed = order.status === "CANCELLED";
 
     // Gom dòng hàng AMIS theo ĐÚNG mã hàng (giữ thứ tự lineOrder = thứ tự AMIS trả về, tương
@@ -188,7 +195,7 @@ export async function syncPoTrackingFromOrders(orderCodes?: string[]): Promise<S
       for (const idx of targets.map((t, i) => (t == null ? i : -1)).filter((i) => i >= 0)) {
         const item = items[idx];
         const qty = Number(item.quantity);
-        const price = Number(item.unitPrice);
+        const price = toVndPrice(Number(item.unitPrice), rate);
         const candidates = existingLines.filter(
           (l) =>
             !claimedExistingIds.has(l.id) &&
@@ -209,7 +216,7 @@ export async function syncPoTrackingFromOrders(orderCodes?: string[]): Promise<S
         const item = items[i];
         const poQuantity = Number(item.quantity);
         // Hàng mẫu: giá 0 → G.Trị PO, giá trị giao và doanh số đều 0 (SL vẫn theo dõi).
-        const contractPrice = item.isSample ? 0 : Number(item.unitPrice);
+        const contractPrice = item.isSample ? 0 : toVndPrice(Number(item.unitPrice), rate);
         // KHÔNG dùng item.totalPrice (= "total" của AMIS) làm G.Trị PO — đã xác nhận bằng dữ
         // liệu thật rằng field này của AMIS BAO GỒM thuế GTGT 8% (vd SL 22.300 × Giá 280 =
         // 6.244.000, nhưng AMIS "total" = 6.743.520 = ×1.08), trong khi "G.Trị PO" ở file Excel
@@ -220,6 +227,14 @@ export async function syncPoTrackingFromOrders(orderCodes?: string[]): Promise<S
         const existing = targets[i];
 
         const slipAgg = existing ? slipAggByLine.get(existing.id) ?? { qty: 0, value: 0 } : { qty: 0, value: 0 };
+        // Đơn ngoại tệ: đợt giao/huỷ đã ghi trước đó tính theo đơn giá chưa quy đổi → tính lại theo giá VND.
+        // Chỉ đợt sinh từ phiếu đi hàng; giá trị nhập từ Excel đã là VND.
+        if (existing && rate !== 1) {
+          await prisma.$executeRaw`UPDATE po_delivery_events SET value = quantity * ${contractPrice}::numeric WHERE "lineId" = ${existing.id} AND "sourceShipmentSlipId" IS NOT NULL`;
+          await prisma.$executeRaw`UPDATE po_line_cancellations SET value = qty * ${contractPrice}::numeric WHERE "lineId" = ${existing.id}`;
+          slipAgg.value = slipAgg.qty * contractPrice;
+        }
+
         const computed = computeLineDeliveryFields(
           {
             poValue,

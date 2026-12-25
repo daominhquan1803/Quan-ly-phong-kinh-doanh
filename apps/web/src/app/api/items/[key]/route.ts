@@ -12,7 +12,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ key
 
     const lines = await prisma.orderItem.findMany({
       where: { OR: [{ itemCode: key }, { itemCode: null, itemName: key }, { itemCode: "", itemName: key }] },
-      include: { order: { select: { orderCode: true, customerName: true, customerCode: true, orderDate: true, status: true } } },
+      include: { order: { select: { orderCode: true, customerName: true, customerCode: true, orderDate: true, status: true, currency: true } } },
       orderBy: { order: { orderDate: "desc" } },
     });
 
@@ -26,6 +26,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ key
         status: l.order.status,
         quantity: Number(l.quantity),
         unitPrice: Number(l.unitPrice),
+        currency: l.order.currency,
         totalPrice: Number(l.totalPrice),
       })),
     });
