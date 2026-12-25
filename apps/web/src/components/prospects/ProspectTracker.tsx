@@ -23,7 +23,7 @@ const VIEWS = {
 };
 
 export function ProspectTracker() {
-  const { data, error } = useQuery({ queryKey: ["prospects"], queryFn: () => getJson<{ rows: Row[]; canManage: boolean }>("/api/prospects") });
+  const { data, error } = useQuery({ queryKey: ["prospects"], queryFn: () => getJson<{ rows: Row[]; canManage: boolean; pendingAdopt: number }>("/api/prospects") });
   const [who, setWho] = useState("");
   const [only, setOnly] = useState<keyof typeof VIEWS>("ALL");
   const [search, setSearch] = useState("");
@@ -35,7 +35,7 @@ export function ProspectTracker() {
   const rows = found.filter(VIEWS[only].match);
   return (
     <div className="space-y-3">
-      {data.canManage && <Adopt count={data.rows.length} />}
+      {data.canManage && <Adopt pending={data.pendingAdopt} />}
       {data.rows.length === 0 && <EmptyState title="Chưa có khách tiềm năng nào chuyển sang app" />}
       {data.rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-ink">
@@ -180,12 +180,12 @@ function AdminPanel({ r, onDone }: { r: Row; onDone: () => void }) {
   );
 }
 
-function Adopt({ count }: { count: number }) {
+function Adopt({ pending }: { pending: number }) {
   const send = useSend(["prospects"]);
-  if (count > 0) return null;
+  if (pending <= 0) return null;
   return (
     <div className="rounded-2xl border border-amber-500/50 p-4 text-sm text-ink">
-      <p>Chưa chuyển khách nào từ Google Sheet sang app. Bấm để nhận các khách đang có trên Sheet, tính hạn từ 25/12/2026.</p>
+      <p>Còn {pending} khách trên Google Sheet chưa chuyển sang app. Bấm để nhận, tính hạn từ 25/12/2026.</p>
       <button className={`${buttonClass} mt-2`} disabled={send.isPending} onClick={() => window.confirm("Chuyển khách từ Sheet sang app, từ nay nhập trên app?") && send.mutate({ url: "/api/prospects/adopt", method: "POST", data: { receivedAt: "2026-12-25" } })}>Chuyển sang app</button>
     </div>
   );
