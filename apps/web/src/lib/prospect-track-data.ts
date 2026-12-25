@@ -201,3 +201,10 @@ export async function adoptExisting(byId: string, receivedAt: string) {
   }
   return { adopted };
 }
+
+/** Số khách còn chờ chuyển (cùng điều kiện với adoptExisting: có NVKD, chưa appOwned, thuộc lần đồng bộ mới nhất): nút "Chuyển sang app" hiện khi > 0. */
+export async function countPendingAdopt() {
+  const latest = await prisma.leadProspect.findFirst({ where: { importBatchId: { not: null } }, orderBy: { importBatchId: "desc" }, select: { importBatchId: true } });
+  if (!latest) return 0;
+  return prisma.leadProspect.count({ where: { appOwned: false, assigneeId: { not: null }, importBatchId: latest.importBatchId } });
+}

@@ -2425,3 +2425,13 @@ model LeadProspectStep {
   @@index([prospectId, stepDate])
   @@map("lead_prospect_steps")
 }
+
+/// Khoá dòng Sheet đã chủ động xoá (khách trùng): đồng bộ Sheet bỏ qua các khoá này để không tạo lại (anh Quân 25/12/2026).
+model LeadProspectIgnored {
+  sourceKey String   @id
+  reason    String
+  keptId    String?
+  createdAt DateTime @default(now())
+
+  @@map("lead_prospect_ignored")
+}
