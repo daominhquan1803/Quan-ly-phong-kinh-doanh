@@ -15,6 +15,7 @@ build/
 .env.production
 .env.*.local
 !.env.example
+lead-sheet-export-*.txt
 infra/docker-compose.override.yml
 
 # Prisma
