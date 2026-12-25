@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@hoanggia/db";
 import { ForbiddenError, requireSession } from "@/lib/rbac";
 import { addStep, getProspectDetail, stepSchema } from "@/lib/prospect-track-data";
-import { failProspect } from "../../route";
+import { failProspect } from "@/lib/prospect-route";
 
 export const dynamic = "force-dynamic";
 

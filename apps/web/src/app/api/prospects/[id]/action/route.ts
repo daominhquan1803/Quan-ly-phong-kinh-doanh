@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSystemAdmin } from "@/lib/rbac";
 import { actionSchema, applyAction } from "@/lib/prospect-track-data";
-import { failProspect } from "../../route";
+import { failProspect } from "@/lib/prospect-route";
 
 export const dynamic = "force-dynamic";
 
