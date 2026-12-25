@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth";
 import { OrderStatusBadge } from "@/components/orders/StatusBadge";
 import { CancelOrderButton } from "@/components/orders/CancelOrderButton";
 import { EditOrderDialog } from "@/components/orders/EditOrderDialog";
-import { formatCurrencyVND, formatDateVN } from "@/lib/utils";
+import { formatCurrencyVND, formatUnitPriceVND, formatDateVN } from "@/lib/utils";
 import { isOrderOverdue } from "@/lib/order-status";
 import { EmptyState } from "@/components/ux/states";
 
@@ -165,7 +165,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
                     <td className="py-2.5 px-3 text-right font-mono text-sky-300">
                       {(it.itemCode && deliveredByCode.get(it.itemCode)) || "—"}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono text-gray-300">{formatCurrencyVND(it.unitPrice.toString())}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-gray-300">{formatUnitPriceVND(it.unitPrice.toString())}</td>
                     <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-400">{formatCurrencyVND(it.totalPrice.toString())}</td>
                   </tr>
                 ))}
