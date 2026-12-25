@@ -2141,9 +2141,26 @@ model LeadProspect {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  // ----- Theo dõi tiếp cận (anh Quân 25/12/2026): khi appOwned = true thì app là nơi nhập; đồng bộ Sheet không ghi đè cột NVKD, xem lead-scan-data.ts -----
+  appOwned     Boolean   @default(false)
+  receivedAt   DateTime? @db.Date // ngày nhận: mốc 3/14/30/60 ngày làm việc tính từ đây
+  track        String    @default("ACTIVE") // ACTIVE | WAITING_PROJECT | RECLAIM_PROPOSED | RECLAIMED | KEY | LOST
+  waitUntil    DateTime? @db.Date // "Chờ dự án": ngày xem lại
+  m1DoneAt     DateTime? @db.Date
+  m2DoneAt     DateTime? @db.Date
+  m3DoneAt     DateTime? @db.Date
+  m4DoneAt     DateTime? @db.Date
+  extendedAt   DateTime? // gia hạn 1 lần
+  extendDays   Int?
+  extendReason String?
+  reclaimNote  String?
+  customerId   String? // hồ sơ khách (Customer) khi chuyển trọng điểm / nạp danh sách khách hàng
+  steps        LeadProspectStep[]
+
   @@index([origin])
   @@index([contactDate])
   @@index([assigneeId])
+  @@index([track])
   @@map("lead_prospects")
 }
 
@@ -2384,4 +2401,27 @@ model DraftOrderQcCheck {
   checkedAt    DateTime  @default(now())
 
   @@map("draft_order_qc_checks")
+}
+
+/// Nhật ký từng bước tiếp cận khách tiềm năng (chỉ thêm, không sửa/xoá).
+model LeadProspectStep {
+  id          String       @id @default(cuid())
+  prospectId  String
+  prospect    LeadProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  authorId    String
+  stepDate    DateTime     @db.Date
+  channel     String // CALL | ZALO | EMAIL | MEET | OTHER
+  contactName String?
+  contactRole String?
+  contactInfo String?
+  result      String // REACHED | NO_ANSWER | QUOTED | SAMPLE | MEETING_SET | ORDER_TRIAL | NOT_FIT | WAIT_PROJECT | OTHER
+  note        String?
+  nextStep    String?
+  nextDate    DateTime?    @db.Date
+  milestone   Int? // mốc 1-4 mà bước này đạt, nếu có
+  kind        String       @default("STEP") // STEP | EXTEND | RECLAIM | REASSIGN | KEY | WAIT
+  createdAt   DateTime     @default(now())
+
+  @@index([prospectId, stepDate])
+  @@map("lead_prospect_steps")
 }
