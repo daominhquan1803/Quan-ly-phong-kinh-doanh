@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { getJson, useSend } from "@/components/key-accounts/api";
 import { buttonClass, fieldClass } from "@/components/key-accounts/ui";
@@ -12,17 +13,26 @@ const TRACK_LABEL: Record<string, string> = { ACTIVE: "Đang tiếp cận", WAIT
 const CHANNEL = { CALL: "Gọi điện", ZALO: "Zalo / nhắn tin", EMAIL: "Email", MEET: "Gặp trực tiếp", OTHER: "Khác" } as const;
 const dmy = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+// Khách đã vào túi trọng điểm theo dõi riêng, không nằm trong "Tất cả".
+const VIEWS = {
+  ALL: { label: "Tất cả", match: (r: Row) => r.track !== "KEY" },
+  LATE: { label: "Trễ mốc", match: (r: Row) => r.overdue },
+  PROPOSED: { label: "Đề xuất thu hồi", match: (r: Row) => r.track === "RECLAIM_PROPOSED" },
+  KEY: { label: "★ Túi trọng điểm", match: (r: Row) => r.track === "KEY" },
+};
 
 export function ProspectTracker() {
   const { data, error } = useQuery({ queryKey: ["prospects"], queryFn: () => getJson<{ rows: Row[]; canManage: boolean }>("/api/prospects") });
   const [who, setWho] = useState("");
-  const [only, setOnly] = useState<"ALL" | "LATE" | "PROPOSED">("ALL");
+  const [only, setOnly] = useState<keyof typeof VIEWS>("ALL");
+  const [search, setSearch] = useState("");
   if (error) return <p className="text-sm text-alert">{(error as Error).message}</p>;
   if (!data) return <p className="text-sm text-muted-foreground">Đang tải...</p>;
   const people = [...new Set(data.rows.map((r) => r.assigneeName ?? "Chưa giao"))].sort();
-  const rows = data.rows.filter((r) => (!who || (r.assigneeName ?? "Chưa giao") === who) && (only === "ALL" || (only === "LATE" ? r.overdue : r.track === "RECLAIM_PROPOSED")));
-  const late = data.rows.filter((r) => r.overdue).length;
-  const proposed = data.rows.filter((r) => r.track === "RECLAIM_PROPOSED").length;
+  const q = plain(search.trim());
+  const found = data.rows.filter((r) => (!who || (r.assigneeName ?? "Chưa giao") === who) && (!q || plain([r.companyName, r.industry, r.area].filter(Boolean).join(" ")).includes(q)));
+  const rows = found.filter(VIEWS[only].match);
   return (
     <div className="space-y-3">
       {data.canManage && <Adopt count={data.rows.length} />}
@@ -33,11 +43,13 @@ export function ProspectTracker() {
             <option value="">Tất cả NVKD</option>
             {people.map((p) => <option key={p}>{p}</option>)}
           </select>
-          <button className={`rounded-lg border px-3 py-2 ${only === "ALL" ? "border-amber-500" : "border-gray-200/40"}`} onClick={() => setOnly("ALL")}>Tất cả ({data.rows.length})</button>
-          <button className={`rounded-lg border px-3 py-2 ${only === "LATE" ? "border-amber-500" : "border-gray-200/40"}`} onClick={() => setOnly("LATE")}>Trễ mốc ({late})</button>
-          <button className={`rounded-lg border px-3 py-2 ${only === "PROPOSED" ? "border-amber-500" : "border-gray-200/40"}`} onClick={() => setOnly("PROPOSED")}>Đề xuất thu hồi ({proposed})</button>
+          <input type="search" className={`${fieldClass} !w-64`} placeholder="Tìm khách, ngành, khu vực..." aria-label="Tìm khách" value={search} onChange={(e) => setSearch(e.target.value)} />
+          {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((k) => (
+            <button key={k} className={`rounded-lg border px-3 py-2 ${only === k ? "border-amber-500" : "border-gray-200/40"}`} onClick={() => setOnly(k)}>{VIEWS[k].label} ({found.filter(VIEWS[k].match).length})</button>
+          ))}
         </div>
       )}
+      {data.rows.length > 0 && rows.length === 0 && <EmptyState title={only === "KEY" && !q ? "Túi trọng điểm chưa có khách" : "Không tìm thấy khách"} />}
       <div className="grid gap-3 lg:grid-cols-2">
         {rows.map((r) => <Card key={r.id} r={r} canManage={data.canManage} />)}
       </div>
@@ -71,11 +83,20 @@ function Card({ r, canManage }: { r: Row; canManage: boolean }) {
         {!closed && <button className="rounded-lg border border-gray-200/40 px-3 py-1 text-ink" onClick={() => setOpen(open === "step" ? "" : "step")}>Ghi bước</button>}
         <button className="rounded-lg border border-gray-200/40 px-3 py-1 text-ink" onClick={() => setOpen(open === "history" ? "" : "history")}>Lịch sử</button>
         {canManage && <button className="rounded-lg border border-gray-200/40 px-3 py-1 text-ink" onClick={() => setOpen(open === "admin" ? "" : "admin")}>Xử lý</button>}
+        {canManage && !closed && <ToKey r={r} />}
+        {r.track === "KEY" && r.customerId && <Link className="rounded-lg border border-amber-500 px-3 py-1 text-ink" href={`/khach-trong-diem/${r.customerId}`}>Mở hồ sơ trọng điểm</Link>}
       </div>
       {open === "step" && <StepForm id={r.id} onDone={() => setOpen("")} />}
       {open === "history" && <History id={r.id} />}
       {open === "admin" && <AdminPanel r={r} onDone={() => setOpen("")} />}
     </div>
+  );
+}
+
+function ToKey({ r }: { r: Row }) {
+  const send = useSend(["prospects", "key-accounts"]);
+  return (
+    <button className="rounded-lg border border-amber-500 px-3 py-1 text-ink disabled:opacity-40" disabled={send.isPending} onClick={() => window.confirm(`Bỏ ${r.companyName} vào túi trọng điểm? Khách sẽ theo dõi riêng ở trang Khách trọng điểm, không ghi thêm bước ở đây.`) && send.mutate({ url: `/api/prospects/${r.id}/action`, method: "POST", data: { type: "TO_KEY", reason: "POTENTIAL" } })}>★ Bỏ vào túi</button>
   );
 }
 
@@ -154,7 +175,6 @@ function AdminPanel({ r, onDone }: { r: Row; onDone: () => void }) {
       </div>
       <div className="flex flex-wrap gap-2 border-t border-gray-200/20 pt-2">
         <button className={b} onClick={() => go({ type: "TO_CUSTOMER" }, "Nạp khách vào Danh sách khách hàng?")}>Nạp vào Danh sách khách hàng</button>
-        <button className={`${b} !border-amber-500`} onClick={() => go({ type: "TO_KEY", reason: "POTENTIAL" }, `Chuyển ${r.companyName} thành khách trọng điểm?`)}>Chuyển khách trọng điểm</button>
       </div>
     </div>
   );

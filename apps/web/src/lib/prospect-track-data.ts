@@ -77,12 +77,16 @@ export function rowOf(p: P, today: string) {
 export async function listProspects(session: { user: { id: string; role: string; accessLevel?: string } }) {
   const admin = session.user.role === "ADMIN";
   const rows = await prisma.leadProspect.findMany({
-    where: { appOwned: true, ...(admin ? {} : { assigneeId: session.user.id }) },
+    // DUPLICATE: dòng trùng đã gộp sang người khác, giữ trong cơ sở dữ liệu nhưng không hiện.
+    where: { appOwned: true, track: { not: "DUPLICATE" }, ...(admin ? {} : { assigneeId: session.user.id }) },
     include: { steps: { orderBy: [{ stepDate: "desc" }, { createdAt: "desc" }], take: 1 } },
     orderBy: [{ receivedAt: "asc" }, { companyName: "asc" }],
   });
   const today = todayVN();
-  return rows.map((p) => rowOf(p, today));
+  // Tên phụ trách lấy theo tài khoản: tên trên Sheet có khi thiếu dấu ("dung", "tung"), làm bộ lọc tách đôi.
+  const ids = [...new Set(rows.flatMap((p) => (p.assigneeId ? [p.assigneeId] : [])))];
+  const names = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  return rows.map((p) => rowOf({ ...p, assigneeName: names.get(p.assigneeId ?? "") ?? p.assigneeName }, today));
 }
 
 export async function getProspectDetail(id: string) {
