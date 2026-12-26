@@ -717,6 +717,8 @@ model DebtInvoice {
   // NVKD tự điền sau khi liên hệ khách -> dùng tính "Kế hoạch thu" theo tuần dương lịch
   // (Thứ 2 - Chủ nhật), bucket theo tuần tính tại chỗ từ ngày này, không lưu riêng field tuần.
   expectedPaymentDate DateTime?
+  // Ngày hẹn sang tháng sau tháng đến hạn, đang chờ quản trị hệ thống duyệt (xem lib/debt-expected-date.ts).
+  pendingExpectedDate DateTime?
 
   source     String   @default("BASELINE") // BASELINE (từ file Công nợ gốc) | NEW_INVOICE (hoá đơn phát sinh, import cuối tháng)
   note       String?

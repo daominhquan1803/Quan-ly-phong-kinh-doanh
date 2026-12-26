@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@hoanggia/db";
 import { isSystemAdmin, requireSession,UnauthorizedError, ForbiddenError } from "@/lib/rbac";
 import { z } from "zod";
+import { fallbackExpectedDate, needsApproval } from "@/lib/debt-expected-date";
 
 export const dynamic = "force-dynamic";
 
@@ -58,9 +59,20 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       dueDate?: Date | null;
       note?: string | null;
       salesEmployeeId?: string | null;
+      pendingExpectedDate?: Date | null;
     } = {
       expectedPaymentDate: nextExpectedPaymentDate,
     };
+    // Gửi lại đúng ngày đang có thì không đụng tới yêu cầu đang chờ duyệt.
+    if (nextExpectedPaymentDate?.getTime() !== invoice.expectedPaymentDate?.getTime()) {
+      const dueDate = invoice.dueDate;
+      if (nextExpectedPaymentDate && dueDate && !isSystemAdmin(session) && needsApproval(nextExpectedPaymentDate, dueDate)) {
+        data.expectedPaymentDate = fallbackExpectedDate(dueDate);
+        data.pendingExpectedDate = nextExpectedPaymentDate;
+      } else {
+        data.pendingExpectedDate = null;
+      }
+    }
     if (isAdmin && parsed.data.dueDate !== undefined) {
       const dueDate = parsed.data.dueDate ? parseDateOnlyLocal(parsed.data.dueDate) : null;
       // Ô ngày gửi lại giá trị cũ khi rời ô: chỉ chặn khi thực sự đổi.
@@ -83,6 +95,28 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 });
     console.error("debt/[id] PATCH error", err);
     return NextResponse.json({ error: "Không cập nhật được công nợ" }, { status: 500 });
+  }
+}
+
+/** Quản trị hệ thống duyệt / không duyệt ngày hẹn đang chờ. Không duyệt thì giữ ngày theo hạn nợ. */
+export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+  try {
+    const session = await requireSession();
+    if (!isSystemAdmin(session)) throw new ForbiddenError("Chỉ quản trị hệ thống được duyệt ngày hẹn thu");
+    const parsed = z.object({ approve: z.boolean() }).safeParse(await req.json());
+    if (!parsed.success) return NextResponse.json({ error: "Dữ liệu không hợp lệ" }, { status: 400 });
+    const invoice = await prisma.debtInvoice.findUnique({ where: { id: params.id }, select: { pendingExpectedDate: true } });
+    if (!invoice?.pendingExpectedDate) return NextResponse.json({ error: "Không có ngày hẹn đang chờ duyệt" }, { status: 409 });
+    await prisma.debtInvoice.update({
+      where: { id: params.id },
+      data: { pendingExpectedDate: null, ...(parsed.data.approve ? { expectedPaymentDate: invoice.pendingExpectedDate } : {}) },
+    });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    if (err instanceof UnauthorizedError) return NextResponse.json({ error: err.message }, { status: 401 });
+    if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 });
+    console.error("debt/[id] POST error", err);
+    return NextResponse.json({ error: "Không duyệt được ngày hẹn" }, { status: 500 });
   }
 }
 
