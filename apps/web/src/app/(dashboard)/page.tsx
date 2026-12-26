@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
+import { DashboardTabs } from "@/components/dashboard/DashboardTabs";
 import { ClockWeather } from "@/components/dashboard/ClockWeather";
 
 export default async function DashboardPage() {
@@ -36,7 +36,7 @@ export default async function DashboardPage() {
         </div>
         <ClockWeather />
       </div>
-      <DashboardOverview isAdmin={isAdmin} />
+      <DashboardTabs isAdmin={isAdmin} />
     </div>
   );
 }
