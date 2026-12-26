@@ -31,6 +31,7 @@ interface InvoiceRow {
   originalAmount: string;
   paidAmount: string;
   expectedPaymentDate: string | null;
+  pendingExpectedDate: string | null;
   lastPaymentDate: string | null;
   source: string;
   salesEmployee: { id: string; name: string } | null;
@@ -179,6 +180,8 @@ export function DebtDashboard({ isAdmin, canEditTerm }: { isAdmin: boolean; canE
     return map;
   }, [customersData]);
 
+  const pendingRows = (data?.invoices ?? []).filter((r) => r.pendingExpectedDate);
+
   async function handleImport(kind: "baseline" | "new-invoices", file: File) {
     const setUploading = kind === "baseline" ? setUploadingBaseline : setUploadingNewInvoices;
     setUploading(true);
@@ -228,12 +231,31 @@ export function DebtDashboard({ isAdmin, canEditTerm }: { isAdmin: boolean; canE
         body: JSON.stringify({ expectedPaymentDate: value || null }),
       });
       if (!res.ok) throw new Error();
+      const { invoice } = await res.json();
+      if (invoice?.pendingExpectedDate) setToast("Ngày hẹn sau tháng đến hạn: đã gửi chờ quản trị hệ thống duyệt");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["debt-invoices"] }),
         queryClient.invalidateQueries({ queryKey: ["debt-summary"] }),
       ]);
     } catch {
       setUploadError("Không lưu được ngày dự kiến thanh toán");
+    }
+  }
+
+  async function handleReviewExpectedDate(invoiceId: string, approve: boolean) {
+    try {
+      const res = await fetch(`/api/debt/${invoiceId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approve }),
+      });
+      if (!res.ok) throw new Error();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["debt-invoices"] }),
+        queryClient.invalidateQueries({ queryKey: ["debt-summary"] }),
+      ]);
+    } catch {
+      setUploadError("Không duyệt được ngày hẹn");
     }
   }
 
@@ -701,6 +723,30 @@ export function DebtDashboard({ isAdmin, canEditTerm }: { isAdmin: boolean; canE
         </div>
       )}
 
+      {tab === "debt" && canEditTerm && pendingRows.length > 0 && (
+        <div className="glass-card border border-amber-500/40 p-5 space-y-3">
+          <h3 className="font-semibold text-ink text-sm">Ngày hẹn thu chờ duyệt ({pendingRows.length})</h3>
+          <ul className="divide-y divide-white/5 text-xs">
+            {pendingRows.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="text-ink">
+                  {r.salesEmployee?.name ?? "Chưa gán"} · {r.customerName} · HĐ {r.invoiceNumber ?? "—"} · hạn {formatDateVN(r.dueDate)} · xin hẹn{" "}
+                  <span className="font-mono font-semibold text-amber-400">{formatDateVN(r.pendingExpectedDate)}</span>
+                </span>
+                <span className="flex gap-2">
+                  <button type="button" onClick={() => handleReviewExpectedDate(r.id, true)} className="rounded-lg border border-emerald-500/50 px-3 py-1 text-emerald-400">
+                    Duyệt
+                  </button>
+                  <button type="button" onClick={() => handleReviewExpectedDate(r.id, false)} className="rounded-lg border border-brandRed-500/50 px-3 py-1 text-alert">
+                    Không duyệt
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {tab === "plan" && <DebtFollowUpPanel isAdmin={isAdmin} employeeId={employeeId} />}
 
       {tab === "plan" && isAdmin && <DebtUnmatchedPaymentsPanel />}
@@ -963,10 +1009,16 @@ export function DebtDashboard({ isAdmin, canEditTerm }: { isAdmin: boolean; canE
                         ) : (
                           <input
                             type="date"
+                            key={r.expectedPaymentDate}
                             defaultValue={toDateInputValueVN(r.expectedPaymentDate)}
                             onBlur={(e) => handleExpectedDateChange(r.id, e.target.value)}
                             className="input !py-1 !text-xs !bg-black/40 !border-white/10 w-36 rounded-lg font-mono"
                           />
+                        )}
+                        {r.pendingExpectedDate && (
+                          <span className="rounded-md border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-400">
+                            Chờ duyệt: hẹn {formatDateVN(r.pendingExpectedDate)}
+                          </span>
                         )}
                         {r.slippedWeeks > 0 && (
                           <span
