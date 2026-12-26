@@ -1,5 +1,6 @@
 import { prisma, Prisma } from "@hoanggia/db";
-import { remainingAmount, computeDebtStatus, overdueDays, countsAsOverdue, isSeparateBadDebt, type DebtStatus } from "@/lib/debt-status";
+import { remainingAmount, computeDebtStatus, overdueDays, countsAsOverdue, isSeparateBadDebt, monthWeekBuckets, type DebtStatus } from "@/lib/debt-status";
+import { buildWeekPlan, type InvoiceForPlan } from "@/lib/debt-plan-collection";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -189,42 +190,59 @@ export interface CollectionPlanRow {
 }
 
 /**
- * Kế hoạch thu vs đã thu theo từng nhân viên cho các bucket ngày (tuần/kỳ). Kế hoạch = TOÀN BỘ
- * `originalAmount` hoá đơn có `expectedPaymentDate` rơi vào bucket; đã thu = allocation có NGÀY
- * TIỀN VỀ THẬT trong bucket (không theo tuần dự kiến — xem giải thích ở /api/debt/summary). Khoá
- * "" = hoá đơn chưa gán NVKD.
+ * Kế hoạch thu vs đã thu theo từng nhân viên cho trang Báo cáo — CÙNG luật với trang Công nợ (buildWeekPlan). Mỗi bucket lấy
+ * các tuần kế hoạch bắt đầu trong bucket (tuần vắt 2 tháng = cộng 2 tuần của 2 tháng). Khoá "" = hoá đơn chưa gán NVKD.
+ *  - "month": như số CẢ THÁNG (kế hoạch gốc; đã thu = thực hiện + về sớm), cộng các tuần ra đúng số tháng.
+ *  - "week": như thẻ tuần (kế hoạch đã cuốn chiếu; đã thu = thực hiện).
  */
 export async function getCollectionPlan(
   where: Prisma.DebtInvoiceWhereInput,
-  buckets: CollectionBucket[]
+  buckets: CollectionBucket[],
+  mode: "month" | "week"
 ): Promise<Map<string, CollectionPlanRow>> {
-  const result = new Map<string, CollectionPlanRow>();
-  const rowFor = (key: string) => {
-    let r = result.get(key);
-    if (!r) {
-      r = { planned: buckets.map(() => 0), collected: buckets.map(() => 0) };
-      result.set(key, r);
-    }
-    return r;
-  };
-  const idx = (d: Date | null) => (d ? buckets.findIndex((b) => d >= b.start && d < b.end) : -1);
-
   const invoices = await prisma.debtInvoice.findMany({
     where,
-    select: { originalAmount: true, expectedPaymentDate: true, salesEmployeeId: true },
+    select: {
+      originalAmount: true,
+      paidAmount: true,
+      expectedPaymentDate: true,
+      dueDate: true,
+      salesEmployeeId: true,
+      allocations: { select: { amount: true, payment: { select: { paymentDate: true } } } },
+    },
   });
+  const byEmployee = new Map<string, InvoiceForPlan[]>();
   for (const inv of invoices) {
-    const i = idx(inv.expectedPaymentDate);
-    if (i >= 0) rowFor(inv.salesEmployeeId ?? "").planned[i] += Number(inv.originalAmount);
+    const key = inv.salesEmployeeId ?? "";
+    const list = byEmployee.get(key) ?? [];
+    list.push({
+      originalAmount: Number(inv.originalAmount),
+      paidAmount: Number(inv.paidAmount),
+      expectedPaymentDate: inv.expectedPaymentDate,
+      dueDate: inv.dueDate,
+      allocations: inv.allocations.map((a) => ({ amount: Number(a.amount), paymentDate: a.payment.paymentDate })),
+    });
+    byEmployee.set(key, list);
   }
 
-  const allocations = await prisma.debtPaymentAllocation.findMany({
-    where: { invoice: where },
-    select: { amount: true, invoice: { select: { salesEmployeeId: true } }, payment: { select: { paymentDate: true } } },
-  });
-  for (const a of allocations) {
-    const i = idx(a.payment.paymentDate);
-    if (i >= 0) rowFor(a.invoice.salesEmployeeId ?? "").collected[i] += Number(a.amount);
+  const months = new Map<string, Date>();
+  for (const b of buckets) {
+    for (const d of [b.start, new Date(b.end.getTime() - 1)]) months.set(`${d.getFullYear()}-${d.getMonth()}`, d);
+  }
+
+  const result = new Map<string, CollectionPlanRow>();
+  for (const [key, list] of byEmployee) {
+    const row = { planned: buckets.map(() => 0), collected: buckets.map(() => 0) };
+    for (const month of months.values()) {
+      const weeks = monthWeekBuckets(month.getFullYear(), month.getMonth() + 1);
+      buildWeekPlan(weeks, list).forEach((w, n) => {
+        const i = buckets.findIndex((b) => weeks[n].start >= b.start && weeks[n].start < b.end);
+        if (i < 0) return;
+        row.planned[i] += mode === "month" ? w.plannedOriginal : w.planned;
+        row.collected[i] += mode === "month" ? w.collected + w.early : w.collected;
+      });
+    }
+    result.set(key, row);
   }
   return result;
 }

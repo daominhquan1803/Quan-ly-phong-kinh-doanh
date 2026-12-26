@@ -101,23 +101,23 @@ describe("getDebtSnapshot", () => {
 });
 
 describe("getCollectionPlan", () => {
-  it("kế hoạch theo ngày dự kiến, đã thu theo ngày tiền về thật, tách theo nhân viên; end loại trừ", async () => {
-    const buckets = [
-      { start: vn("2026-10-01"), end: vn("2026-10-08") },
-      { start: vn("2026-10-08"), end: vn("2026-10-15") },
-    ];
+  const row = (o: Record<string, unknown>) => ({ originalAmount: 1000, paidAmount: 0, expectedPaymentDate: null, dueDate: null, salesEmployeeId: "u1", allocations: [], ...o });
+  const paid = (amount: number, ymd: string) => ({ amount, payment: { paymentDate: vn(ymd) } });
+
+  it("cùng luật trang Công nợ: chỉ phần còn lại, tiền ngoài kế hoạch không tính vào % đạt", async () => {
     h.invoices.mockResolvedValue([
-      { originalAmount: 1000, expectedPaymentDate: vn("2026-10-07"), salesEmployeeId: "u1" },
-      { originalAmount: 500, expectedPaymentDate: vn("2026-10-08"), salesEmployeeId: "u1" },
-      { originalAmount: 300, expectedPaymentDate: vn("2026-10-09"), salesEmployeeId: null },
-      { originalAmount: 700, expectedPaymentDate: null, salesEmployeeId: "u1" },
+      // đã thu 400 từ tháng trước -> kế hoạch 600
+      row({ paidAmount: 1000, expectedPaymentDate: vn("2026-11-10"), allocations: [paid(400, "2026-10-20"), paid(600, "2026-11-10")] }),
+      // hẹn tháng 12 nhưng trả trong tháng 11 -> ngoài kế hoạch
+      row({ paidAmount: 5000, originalAmount: 5000, expectedPaymentDate: vn("2026-12-10"), allocations: [paid(5000, "2026-11-10")] }),
     ]);
-    h.allocs.mockResolvedValue([
-      { amount: 400, invoice: { salesEmployeeId: "u1" }, payment: { paymentDate: vn("2026-10-03") } },
-      { amount: 100, invoice: { salesEmployeeId: "u1" }, payment: { paymentDate: vn("2026-10-20") } },
-    ]);
-    const plan = await getCollectionPlan({}, buckets);
-    expect(plan.get("u1")).toEqual({ planned: [1000, 500], collected: [400, 0] });
-    expect(plan.get("")).toEqual({ planned: [0, 300], collected: [0, 0] });
+    const plan = await getCollectionPlan({}, [{ start: vn("2026-11-01"), end: vn("2026-12-01") }], "month");
+    expect(plan.get("u1")).toEqual({ planned: [600], collected: [600] });
+  });
+
+  it("báo cáo tuần: khoản trượt tuần trước được đẩy sang như thẻ tuần", async () => {
+    h.invoices.mockResolvedValue([row({ expectedPaymentDate: vn("2026-11-03") })]);
+    const plan = await getCollectionPlan({}, [{ start: vn("2026-11-09"), end: vn("2026-11-16") }], "week");
+    expect(plan.get("u1")).toEqual({ planned: [1000], collected: [0] });
   });
 });

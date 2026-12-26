@@ -44,7 +44,7 @@ export const REPORT_METRICS: ReportMetricDef[] = [
   { key: "debt_noschedule_count", label: "Số HĐ chưa có lịch thanh toán", group: "Công nợ", unit: "count", multi: false },
   { key: "debt_noschedule_amount", label: "Còn nợ HĐ chưa có lịch thanh toán", group: "Công nợ", unit: "vnd", multi: false },
   { key: "plan_planned", label: "Kế hoạch thu trong kỳ", group: "Kế hoạch thu", unit: "vnd", multi: false },
-  { key: "plan_collected", label: "Đã thu trong kỳ (tiền về khớp hoá đơn)", group: "Kế hoạch thu", unit: "vnd", multi: false },
+  { key: "plan_collected", label: "Đã thu theo kế hoạch trong kỳ", group: "Kế hoạch thu", unit: "vnd", multi: false },
   { key: "plan_rate", label: "Tỉ lệ đạt kế hoạch thu (%)", group: "Kế hoạch thu", unit: "pct", multi: false },
   { key: "total_received", label: "Tổng tiền về trong kỳ (cả công ty)", group: "Kế hoạch thu", unit: "vnd", multi: false, companyOnly: true },
 ];
@@ -270,7 +270,7 @@ export async function getReportData(opts: {
           end: new Date(b.end.getFullYear(), b.end.getMonth(), b.end.getDate() + 1),
         }))
       : [{ label: current.label, start: current.start, end: current.end }];
-  const planMap = await getCollectionPlan(debtWhere, planBuckets);
+  const planMap = await getCollectionPlan(debtWhere, planBuckets, type);
   const sumArr = (a: number[]) => a.reduce((s, x) => s + x, 0);
   const zeroPlan = () => ({ planned: planBuckets.map(() => 0), collected: planBuckets.map(() => 0) });
 
