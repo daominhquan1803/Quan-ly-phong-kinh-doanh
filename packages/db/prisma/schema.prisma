@@ -693,6 +693,7 @@ model Customer {
   keyIssues          KeyIssue[]
   keyNotes           KeyNote[]
   keyPurchaseAliases KeyPurchaseAlias[]
+  patternChanges     BuyingPatternChange[]
 
   @@index([mergedIntoId])
   @@map("customers")
@@ -1677,6 +1678,7 @@ enum NotificationType {
   TASK_RETURNED
   TASK_OVERDUE_MANAGER // trưởng phòng, gộp 8h sáng
   TASK_REVIEW_PENDING // trưởng phòng
+  PATTERN_REVIEW // quản trị: yêu cầu đổi kiểu mua chờ duyệt / sắp hết hạn xem lại
 }
 
 // ---------- Giao việc (docs/superpowers/specs/2026-12-14-giao-viec-design.md) ----------
@@ -1815,6 +1817,39 @@ model ApiAccessLog {
 
 // Kiểu mua của khách: REGULAR = đặt đều đặn (chấm theo nhịp đặt hàng); SEASONAL = mua theo vụ (vd 1 năm 1 lần vào
 // tháng 6) — nhắc trước vụ, KHÔNG chấm theo nhịp; PROJECT = mua theo dự án — không nhắc theo lịch.
+// Lịch sử đổi kiểu mua (anh Quân 26/12/2026). CHỈ THÊM dòng: trigger trong migration chặn UPDATE/DELETE.
+// Duyệt / từ chối = thêm dòng mới trỏ requestId về dòng PENDING. Logic: src/buying-pattern.ts.
+model BuyingPatternChange {
+  id               String                @id @default(cuid())
+  customerId       String
+  customer         Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  fromPattern      CustomerBuyingPattern
+  toPattern        CustomerBuyingPattern
+  status           BuyingPatternStatus
+  requestedById    String? // null = không rõ (trước khi có tính năng) hoặc hệ thống tự trả về
+  decidedById      String?
+  reason           String
+  reviewDate       DateTime?
+  seasonMonths     Int[]                 @default([])
+  seasonLeadMonths Int                   @default(2)
+  requestId        String?               @unique // một yêu cầu chỉ được quyết một lần
+  request          BuyingPatternChange?  @relation("PatternDecision", fields: [requestId], references: [id], onDelete: Restrict)
+  decision         BuyingPatternChange?  @relation("PatternDecision")
+  createdAt        DateTime              @default(now())
+
+  @@index([customerId, createdAt])
+  @@map("buying_pattern_changes")
+}
+
+enum BuyingPatternStatus {
+  PENDING // NVKD xin đổi, khách vẫn giữ kiểu cũ
+  APPROVED // ADMIN duyệt / đổi thẳng / gia hạn
+  REJECTED
+  REVERTED // đổi về REGULAR (không cần duyệt)
+  EXPIRED // quá ngày xem lại, hệ thống trả về REGULAR
+  INITIAL // bản ghi khởi tạo cho khách đã gắn trước khi có tính năng, chờ ADMIN xác nhận
+}
+
 enum CustomerBuyingPattern {
   REGULAR
   SEASONAL

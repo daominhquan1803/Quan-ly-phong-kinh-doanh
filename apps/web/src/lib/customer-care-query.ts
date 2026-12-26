@@ -78,6 +78,8 @@ export interface CareCustomerRow {
   lastCareOutcome: string | null;
   followUpAt: string | null;
   season: SeasonCheckResult | null;
+  /** Kiểu mua NVKD đang xin đổi, chờ ADMIN duyệt. */
+  pendingPattern: "REGULAR" | "SEASONAL" | "PROJECT" | null;
   /** Có vấn đề (ISSUE) chưa được ghi "Đã xử lý xong" — chỉ khi đó mới hiện lựa chọn RESOLVED. */
   openIssue: boolean;
 }
@@ -138,6 +140,7 @@ export async function getCareOverview(options: { onlyEmployeeId?: string }, now:
     orderBy: { customerName: "asc" },
     include: {
       salesEmployee: { select: { id: true, name: true } },
+      patternChanges: { where: { status: "PENDING", decision: { is: null } }, select: { toPattern: true }, take: 1 },
       careLogs: { where: COUNTED_LOG, orderBy: { createdAt: "desc" }, select: { createdAt: true, outcome: true, followUpAt: true } },
     },
   });
@@ -173,6 +176,7 @@ export async function getCareOverview(options: { onlyEmployeeId?: string }, now:
       lastCareOutcome: last ? last.outcome : null,
       followUpAt: pendingFollowUp ? pendingFollowUp.toISOString() : null,
       season,
+      pendingPattern: c.patternChanges?.[0]?.toPattern ?? null,
       openIssue: hasOpenIssue(cares),
     };
   });

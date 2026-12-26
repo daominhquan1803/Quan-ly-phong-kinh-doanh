@@ -70,7 +70,7 @@ interface CareLogRow {
   contact?: { name: string } | null;
 }
 
-export function CarePanel() {
+export function CarePanel({ isBoss }: { isBoss: boolean }) {
   const queryClient = useQueryClient();
   const params = useSearchParams();
   const [selectedId, setSelectedId] = useState<string>(params.get("customer") ?? "");
@@ -175,8 +175,9 @@ export function CarePanel() {
               }}
             />
             <PatternBox
-              key={`p-${selected.id}-${selected.buyingPattern}`}
+              key={`p-${selected.id}-${selected.buyingPattern}-${selected.pendingPattern}`}
               customer={selected}
+              isBoss={isBoss}
               onSaved={() => {
                 queryClient.invalidateQueries({ queryKey: ["care-overview"] });
                 queryClient.invalidateQueries({ queryKey: ["care-plan"] });
@@ -396,7 +397,10 @@ function QuickLog({ customer, onSaved }: { customer: CareCustomerRow; onSaved: (
   );
 }
 
-function PatternBox({ customer, onSaved }: { customer: CareCustomerRow; onSaved: () => void }) {
+function PatternBox({ customer, isBoss, onSaved }: { customer: CareCustomerRow; isBoss: boolean; onSaved: () => void }) {
+  const [reason, setReason] = useState("");
+  const [reviewDate, setReviewDate] = useState("");
+  const vnDate = (days: number) => new Date(Date.now() + 7 * 3600_000 + days * 86_400_000).toISOString().slice(0, 10);
   const [pattern, setPattern] = useState<CareCustomerRow["buyingPattern"]>(customer.buyingPattern);
   const [months, setMonths] = useState<number[]>(
     customer.seasonMonths.length ? customer.seasonMonths : customer.suggestedSeasonMonths
@@ -408,7 +412,7 @@ function PatternBox({ customer, onSaved }: { customer: CareCustomerRow; onSaved:
       const res = await fetch(`/api/customers/${customer.id}/pattern`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ buyingPattern: pattern, seasonMonths: months, seasonLeadMonths: lead }),
+        body: JSON.stringify({ buyingPattern: pattern, seasonMonths: months, seasonLeadMonths: lead, reason: reason || undefined, reviewDate: reviewDate || undefined }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Không lưu được");
@@ -417,6 +421,8 @@ function PatternBox({ customer, onSaved }: { customer: CareCustomerRow; onSaved:
   });
 
   const toggle = (m: number) => setMonths((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]));
+  // Đổi sang vụ/dự án: NVKD phải xin duyệt kèm lý do.
+  const asking = !isBoss && pattern !== "REGULAR" && pattern !== customer.buyingPattern;
   const dirty =
     pattern !== customer.buyingPattern ||
     lead !== customer.seasonLeadMonths ||
@@ -461,13 +467,41 @@ function PatternBox({ customer, onSaved }: { customer: CareCustomerRow; onSaved:
           </div>
         </>
       )}
+      {pattern !== "REGULAR" && (asking || isBoss) && (
+        <>
+          <Label>{asking ? "Lý do (bắt buộc)" : "Lý do"}</Label>
+          <textarea
+            aria-label="Lý do đổi kiểu mua"
+            value={reason}
+            maxLength={500}
+            rows={2}
+            onChange={(e) => setReason(e.target.value)}
+            className="w-full rounded-lg border border-gray-200/40 bg-transparent p-2 text-sm text-ink"
+          />
+          <Label>Ngày xem lại (để trống = 60 ngày, tối đa 180)</Label>
+          <input
+            type="date"
+            aria-label="Ngày xem lại"
+            value={reviewDate}
+            min={vnDate(0)}
+            max={vnDate(180)}
+            onChange={(e) => setReviewDate(e.target.value)}
+            className="rounded-lg border border-gray-200/40 bg-transparent p-2 text-sm text-ink"
+          />
+        </>
+      )}
+      {customer.pendingPattern && (
+        <p className="mt-2 text-xs text-amber-400">
+          Đang chờ duyệt đổi sang “{PATTERN_LABEL[customer.pendingPattern]}”. Khách vẫn nằm trong danh sách chạm như cũ.
+        </p>
+      )}
       {save.isError && <p className="mt-3 text-sm text-alert">{(save.error as Error).message}</p>}
       <button
-        disabled={!dirty || save.isPending}
+        disabled={(!dirty && !(isBoss && (reason || reviewDate))) || (asking && (!reason.trim() || !!customer.pendingPattern)) || save.isPending}
         onClick={() => save.mutate()}
         className="mt-4 w-full rounded-lg border border-amber-500/50 py-2 text-sm font-semibold text-amber-400 disabled:opacity-40"
       >
-        {save.isPending ? "Đang lưu..." : "Lưu kiểu mua"}
+        {save.isPending ? "Đang lưu..." : asking ? "Gửi yêu cầu duyệt" : "Lưu kiểu mua"}
       </button>
     </div>
   );

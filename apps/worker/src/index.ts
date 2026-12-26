@@ -24,6 +24,7 @@ import { runCarePhotoCleanup } from "./notifications/carePhotoCleanup";
 import { runCustomerReportSnapshot } from "./notifications/customerReportSnapshot";
 import { isZaloConfigured } from "./zalo";
 import { runTaskReminders } from "./notifications/taskReminder";
+import { runPatternReview } from "./notifications/patternReview";
 import { logger } from "./logger";
 
 const PORT = Number(process.env.WORKER_PORT || 4001);
@@ -133,6 +134,7 @@ async function main() {
       runDebtWeekReminder().catch((err) => logger.error("Lỗi nhắc công nợ đầu tuần:", err));
       runAdminKpiDigest().catch((err) => logger.error("Lỗi tin KPI Admin hằng ngày:", err));
       runCustomerAlerts().catch((err) => logger.error("Lỗi cảnh báo khách hàng:", err));
+      runPatternReview().catch((err) => logger.error("Lỗi rà hạn kiểu mua khách:", err));
       runCareDaily().catch((err) => logger.error("Lỗi lịch chăm sóc 8h:", err));
       runWeekPlanFollowup().catch((err) => logger.error("Lỗi nhắc hành động tiếp theo kế hoạch tuần:", err));
       runProductionDigest().catch((err) => logger.error("Lỗi nhắc tiến độ hàng:", err));
