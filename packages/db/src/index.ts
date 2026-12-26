@@ -16,6 +16,7 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 export * from "@prisma/client";
+export * from "./buying-pattern";
 export * from "./customer-match";
 export * from "./employee-match";
 export * from "./po-delivery-sync";

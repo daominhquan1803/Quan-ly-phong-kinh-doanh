@@ -53,6 +53,7 @@ export async function customerDataSummary(customer: { id: string; customerCode: 
   const args = { where: { customerCode: { contains: code, mode: "insensitive" as const } }, distinct: ["customerCode" as const], select: { customerCode: true as const } };
   const sameCode = (rows: { customerCode: string | null }[]) => rows.some((r) => normalizeCustomerCode(r.customerCode) === code);
 
+  const patternChanges = await prisma.buyingPatternChange.count({ where: { customerId: id } });
   const [care, stages, trips, merged, invoices, orders, payments, po, slips, defects, keys, contacts] = await Promise.all([
     prisma.customerCareLog.count({ where: { customerId: id } }),
     prisma.customerStageHistory.count({ where: { customerId: id } }),
@@ -70,6 +71,7 @@ export async function customerDataSummary(customer: { id: string; customerCode: 
 
   return [
     care > 0 && "lịch sử chăm sóc",
+    patternChanges > 0 && "lịch sử đổi kiểu mua",
     keys + contacts > 0 && "hồ sơ khách trọng điểm",
     stages > 0 && "lịch sử tiến trình",
     trips > 0 && "lịch công tác",

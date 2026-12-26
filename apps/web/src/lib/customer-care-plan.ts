@@ -1,4 +1,4 @@
-import { prisma, normalizeCustomerCode } from "@hoanggia/db";
+import { prisma, normalizeCustomerCode, loadForcedTouchIds } from "@hoanggia/db";
 import { normalizeVN } from "./text-normalize";
 import { COUNTED_LOG, NO_DATE } from "./customer-care";
 import { COUNTED_ANY_STOP_WHERE } from "./business-trip-report";
@@ -181,6 +181,9 @@ export async function loadCarePlan(options: { onlyEmployeeId?: string } = {}, no
   const byName = new Map(customers.map((c) => [c.customerName.trim().toLowerCase(), c.id]));
   const byNorm = new Map(customers.map((c) => [normalizeVN(c.customerName), c.id]));
   const windows = await loadKeyWindows(customers.map((c) => c.id), now);
+  // Nhãn vụ/dự án đã hết hạn xem lại hoặc đang đi hàng đều: vẫn chạm như khách mua đều (lib buying-pattern trong @hoanggia/db).
+  const forced = await loadForcedTouchIds(prisma, now);
+  const isRegular = (c: (typeof customers)[number]) => c.buyingPattern === "REGULAR" || forced.has(c.id);
   // Đơn / lần gặp mang mã hoặc tên của hồ sơ đã gộp tính vào hồ sơ chính.
   for (const a of await loadAliases(customers.map((c) => c.id))) {
     byCode.set(a.code, a.primaryId);
@@ -242,8 +245,8 @@ export async function loadCarePlan(options: { onlyEmployeeId?: string } = {}, no
 
   const plan: PlanCustomer[] = [];
   for (const e of employees) {
-    const mine = customers.filter((c) => c.salesEmployeeId === e.id && (c.buyingPattern === "REGULAR" || windows.has(c.id)));
-    const tiers = classifyTiers(mine.filter((c) => c.buyingPattern === "REGULAR").map((c) => stats.get(c.id) ?? { id: c.id, value: 0, orders: 0, lastOrder: null }), monthStart);
+    const mine = customers.filter((c) => c.salesEmployeeId === e.id && (isRegular(c) || windows.has(c.id)));
+    const tiers = classifyTiers(mine.filter(isRegular).map((c) => stats.get(c.id) ?? { id: c.id, value: 0, orders: 0, lastOrder: null }), monthStart);
     for (const c of mine) {
       const tier = tiers.get(c.id);
       const keyWindows = windows.get(c.id);
