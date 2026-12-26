@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { monthDrop } from "./customer-risk";
 import { groupWarnings, type Warning, type WarningUser } from "./warnings-shared";
 
 const user = (id: string, role = "SALES"): WarningUser => ({ id, name: id, role, zaloLinked: false });
@@ -25,5 +26,17 @@ describe("groupWarnings", () => {
     const [card] = groupWarnings([1, 2, 3, 4, 5].map((n) => w("a", "care", n)), [user("a")]).cards;
     expect(card.message).toContain("(5)");
     expect(card.message).toContain("và 2 mục nữa");
+  });
+});
+
+describe("monthDrop", () => {
+  const now = new Date(2026, 11, 26);
+  const o = (month: number, million: number) => ({ orderDate: new Date(2026, month - 1, 10), totalValue: million * 1_000_000 });
+
+  it("chỉ báo khi sụt quá 20% giữa 2 tháng trọn, bỏ tháng đang chạy", () => {
+    expect(monthDrop([o(10, 100), o(11, 70), o(12, 1)], now)?.dropPct).toBe(30);
+    expect(monthDrop([o(10, 100), o(11, 80)], now)).toBeNull(); // đúng 20%
+    expect(monthDrop([o(10, 10)], now)).toBeNull(); // tháng trước quá nhỏ
+    expect(monthDrop([o(10, 50)], now)?.dropPct).toBe(100); // tháng sau không đặt
   });
 });

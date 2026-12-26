@@ -202,3 +202,29 @@ export const RISK_LEVEL_NOTE: Record<CustomerRiskLevel, string> = {
   WATCH: "Im lặng gấp 1,5-2 lần nhịp thường lệ — theo dõi thêm, chưa cần hành động gấp.",
   DECLINING: "Vẫn đặt hàng nhưng giá trị 90 ngày gần nhất giảm từ một nửa trở lên so với kỳ trước.",
 };
+
+/** Ngưỡng sụt giá trị giữa 2 tháng để cảnh báo (anh Quân 26/12/2026). */
+export const MONTH_DROP_RATIO = 0.2;
+
+export interface MonthDrop {
+  month: number;
+  previousMonth: number;
+  value: number;
+  previousValue: number;
+  dropPct: number;
+}
+
+/**
+ * So tổng giá trị đơn của tháng trọn gần nhất với tháng liền trước; sụt quá 20% thì trả về. Không dùng tháng đang chạy
+ * vì chưa đủ ngày sẽ báo sụt giả. Tháng trước dưới MIN_DECLINING_BASE_VALUE thì bỏ qua.
+ */
+export function monthDrop(orders: CustomerOrderPoint[], now: Date): MonthDrop | null {
+  const start = (back: number) => new Date(now.getFullYear(), now.getMonth() - back, 1);
+  const sum = (from: Date, to: Date) => orders.reduce((s, o) => (o.orderDate >= from && o.orderDate < to ? s + o.totalValue : s), 0);
+  const value = sum(start(1), start(0));
+  const previousValue = sum(start(2), start(1));
+  if (previousValue < MIN_DECLINING_BASE_VALUE) return null;
+  const drop = (previousValue - value) / previousValue;
+  if (drop <= MONTH_DROP_RATIO) return null;
+  return { month: start(1).getMonth() + 1, previousMonth: start(2).getMonth() + 1, value, previousValue, dropPct: Math.round(drop * 100) };
+}
