@@ -1,12 +1,16 @@
 import { prisma, normalizeCustomerCode } from "@hoanggia/db";
 import {
   analyzeCustomerRisk,
+  monthDrop,
+  type MonthDrop,
   sortCustomerRisks,
   type CustomerRiskInput,
   type CustomerRiskResult,
 } from "./customer-risk";
 
 export interface CustomerRiskReport {
+  /** Khách sụt giá trị quá ngưỡng giữa 2 tháng trọn gần nhất. */
+  monthDrops: (MonthDrop & { customerName: string; employeeId: string | null })[];
   rows: CustomerRiskResult[];
   /** Ngày đặt hàng mới nhất trong toàn hệ thống — dùng để người đọc biết dữ liệu tính đến lúc nào. */
   latestOrderDate: Date | null;
@@ -58,7 +62,7 @@ export async function getCustomerRiskReport(options: {
   });
 
   if (orders.length === 0) {
-    return { rows: [], latestOrderDate: null, dataLagDays: 0, analyzedCustomerCount: 0 };
+    return { rows: [], monthDrops: [], latestOrderDate: null, dataLagDays: 0, analyzedCustomerCount: 0 };
   }
 
   // Khách mua theo vụ / dự án (NVKD tích ở trang Chăm sóc) KHÔNG chấm theo nhịp đặt hàng — giữa hai vụ im lặng là
@@ -123,6 +127,7 @@ export async function getCustomerRiskReport(options: {
 
   const rows: CustomerRiskResult[] = [];
   let analyzedCustomerCount = 0;
+  const monthDrops: CustomerRiskReport["monthDrops"] = [];
   for (const input of byCustomer.values()) {
     // Phân quyền/lọc theo NGƯỜI ĐANG PHỤ TRÁCH khách (lấy từ đơn gần nhất toàn công ty ở trên) —
     // sau khi đã tính nhịp trên toàn bộ lịch sử mua hàng của khách.
@@ -132,12 +137,15 @@ export async function getCustomerRiskReport(options: {
       input.orders.map((o) => `${o.orderDate.getFullYear()}-${o.orderDate.getMonth()}-${o.orderDate.getDate()}`)
     );
     if (uniqueDays.size >= 4) analyzedCustomerCount++;
+    const drop = monthDrop(input.orders, today);
+    if (drop) monthDrops.push({ ...drop, customerName: input.customerName, employeeId: input.employeeId });
     const result = analyzeCustomerRisk(input, today);
     if (result) rows.push(result);
   }
 
   return {
     rows: sortCustomerRisks(rows),
+    monthDrops,
     latestOrderDate,
     dataLagDays,
     analyzedCustomerCount,

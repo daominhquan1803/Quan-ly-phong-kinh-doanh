@@ -61,16 +61,27 @@ async function taskWarnings(now: Date): Promise<Warning[]> {
   }));
 }
 
-// Cùng cách chấm với cảnh báo khách nguy cơ (lib/customer-risk.ts). Bỏ mức "Cần theo dõi" vì chưa phải khả năng mất.
+// Khả năng mất = ngừng đặt bất thường so với nhịp của chính khách (lib/customer-risk.ts), hoặc giá trị tháng sụt quá 20%.
 async function riskWarnings(): Promise<Warning[]> {
-  const { rows } = await getCustomerRiskReport({});
-  return rows.filter((r) => r.level !== "WATCH").map((r) => ({
-    userId: r.employeeId,
-    kind: "risk",
-    text: `${r.customerName}: ${RISK_LEVEL_LABEL[r.level].toLowerCase()}, ${r.silentDays} ngày chưa đặt (thường ${r.medianGapDays} ngày)`,
-    href: "/cham-soc",
-    weight: r.totalValue,
-  }));
+  const { rows, monthDrops } = await getCustomerRiskReport({});
+  const silent = rows.filter((r) => r.level === "HIGH" || r.level === "MEDIUM");
+  const listed = new Set(silent.map((r) => r.customerName));
+  return [
+    ...silent.map((r): Warning => ({
+      userId: r.employeeId,
+      kind: "risk",
+      text: `${r.customerName}: ${RISK_LEVEL_LABEL[r.level].toLowerCase()}, ${r.silentDays} ngày chưa đặt (thường ${r.medianGapDays} ngày)`,
+      href: "/cham-soc",
+      weight: r.totalValue,
+    })),
+    ...monthDrops.filter((d) => !listed.has(d.customerName)).map((d): Warning => ({
+      userId: d.employeeId,
+      kind: "risk",
+      text: `${d.customerName}: tháng ${d.month} giảm ${d.dropPct}% so tháng ${d.previousMonth} (${formatCurrencyVND(d.previousValue)} còn ${formatCurrencyVND(d.value)})`,
+      href: "/cham-soc",
+      weight: d.previousValue - d.value,
+    })),
+  ];
 }
 
 // Quá hạn mốc 3/14/30/60 ngày làm việc (cùng cách tính với trang Khách tiềm năng), hoặc đã qua ngày hẹn bước tiếp theo.
