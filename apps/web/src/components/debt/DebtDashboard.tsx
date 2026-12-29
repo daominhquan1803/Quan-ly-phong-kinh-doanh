@@ -14,6 +14,7 @@ import { toast } from "@/components/ux/toast";
 import { confirmDialog } from "@/components/ux/confirm";
 import { Skeleton, EmptyState } from "@/components/ux/states";
 import { DebtPaymentsImportWizard } from "./DebtPaymentsImportWizard";
+import { PaymentSheetSync } from "./PaymentSheetSync";
 import { ManualPaymentModal, type ManualPaymentInvoice } from "./ManualPaymentModal";
 import { DebtUnmatchedPaymentsPanel } from "./DebtUnmatchedPaymentsPanel";
 import { DebtFollowUpPanel } from "./DebtFollowUpPanel";
@@ -831,6 +832,7 @@ export function DebtDashboard({ isAdmin, canEditTerm }: { isAdmin: boolean; canE
               <UploadCloud className="h-4 w-4" />
               Cập nhật Tiền về
             </button>
+            <PaymentSheetSync />
           </div>
           </div>
       )}

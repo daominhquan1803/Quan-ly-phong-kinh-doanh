@@ -20,6 +20,7 @@ import { runCareDaily, runCareEscalations } from "./notifications/carePlan";
 import { runWeekPlanFollowup } from "./notifications/weekPlanFollowup";
 import { runProductionDigest } from "./notifications/productionDigest";
 import { runLeadSheetSync } from "./sync/leadSheet";
+import { runPaymentSheetSync } from "./sync/paymentSheet";
 import { runCarePhotoCleanup } from "./notifications/carePhotoCleanup";
 import { runCustomerReportSnapshot } from "./notifications/customerReportSnapshot";
 import { isZaloConfigured } from "./zalo";
@@ -90,6 +91,17 @@ async function main() {
     },
     { timezone: process.env.LEAD_SHEET_SYNC_CRON_TIMEZONE || "Asia/Ho_Chi_Minh" }
   );
+
+  // Google Sheet tiền về của kế toán — chỉ tự ghi khi bật PAYMENT_SHEET_AUTO=true (sau khi đã xem trước và chốt ngày mốc).
+  if (process.env.PAYMENT_SHEET_AUTO === "true") {
+    cron.schedule(
+      "15 8-18 * * 1-6",
+      () => {
+        runPaymentSheetSync().catch((err) => logger.warn(`Đồng bộ tiền về lỗi: ${err instanceof Error ? err.message : err}`));
+      },
+      { timezone: "Asia/Ho_Chi_Minh" }
+    );
+  }
 
   // Lệnh sản xuất (trang "Hoàng Gia Lệnh SX"): đọc 15 phút/lần trong giờ làm việc, thứ Hai–thứ Bảy.
   if (isProductionPlanConfigured()) {
