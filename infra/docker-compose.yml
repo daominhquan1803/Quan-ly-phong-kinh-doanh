@@ -37,6 +37,9 @@ services:
       LEAD_SHEET_EXPORT_TOKEN: ${LEAD_SHEET_EXPORT_TOKEN:-}
       LEAD_SHEET_PUBLIC_FALLBACK: ${LEAD_SHEET_PUBLIC_FALLBACK:-1}
       WORKER_INTERNAL_URL: http://worker:4001
+      # Google Sheet tiền về của kế toán — thiếu mã sheet hoặc ngày mốc (yyyy-mm-dd) thì tắt.
+      PAYMENT_SHEET_ID: ${PAYMENT_SHEET_ID:-}
+      PAYMENT_SHEET_FROM: ${PAYMENT_SHEET_FROM:-}
       # Thông báo đẩy (Web Push) — web chỉ cần khoá CÔNG KHAI để trả cho trình duyệt đăng ký,
       # khoá riêng tư chỉ worker (nơi thực sự gửi push) mới cần.
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY}
@@ -78,6 +81,7 @@ services:
       TZ: ${TZ:-Asia/Ho_Chi_Minh}
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
       WORKER_PORT: 4001
+      PAYMENT_SHEET_AUTO: ${PAYMENT_SHEET_AUTO:-false}
       INTERNAL_SYNC_TOKEN: ${INTERNAL_SYNC_TOKEN}
       AMIS_APP_ID: ${AMIS_APP_ID}
       AMIS_CLIENT_SECRET: ${AMIS_CLIENT_SECRET}
