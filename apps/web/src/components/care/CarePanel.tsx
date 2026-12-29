@@ -131,7 +131,9 @@ export function CarePanel({ isBoss }: { isBoss: boolean }) {
             </div>
           </div>
         )}
+      </div>
 
+      <div className="space-y-4">
         <div className="rounded-2xl border border-gray-200/30 p-4">
           <p className="mb-2 text-sm font-semibold text-ink">Chọn khách</p>
           <div className="relative">
@@ -160,9 +162,6 @@ export function CarePanel({ isBoss }: { isBoss: boolean }) {
             {!isLoading && matches.length === 0 && <p className="py-3 text-sm text-muted-foreground">Không tìm thấy khách.</p>}
           </div>
         </div>
-      </div>
-
-      <div className="space-y-4">
         {selected ? (
           <>
             <History key={`h-${selected.id}`} customerId={selected.id} />
@@ -187,7 +186,7 @@ export function CarePanel({ isBoss }: { isBoss: boolean }) {
           </>
         ) : (
           <div className="rounded-2xl border border-dashed border-gray-200/40 p-8 text-center text-sm text-muted-foreground">
-            Chọn một khách ở bên trái để ghi chăm sóc.
+            Chọn một khách để ghi chăm sóc.
           </div>
         )}
       </div>
