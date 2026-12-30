@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma, prisma } from "@hoanggia/db";
 import { z } from "zod";
-import { isSystemAdmin, requireSession } from "@/lib/rbac";
+import { canViewAllTasks, isSystemAdmin, requireSession } from "@/lib/rbac";
 import { MAX_TASK_FILES, allowedFrom, evidenceError, photoDateFlag, vnDay, type TaskAction } from "@/lib/tasks";
 import { TaskError, errorResponse, fmtDue, notifyTask } from "@/lib/tasks-server";
 
@@ -23,7 +23,7 @@ async function load(id: string) {
   const task = await prisma.task.findUnique({ where: { id }, include: detailInclude });
   const manager = isSystemAdmin(session);
   const mine = task?.assigneeId === session.user.id;
-  if (!task || (!manager && !mine)) throw new TaskError("Không tìm thấy việc", 404);
+  if (!task || (!mine && !canViewAllTasks(session))) throw new TaskError("Không tìm thấy việc", 404);
   return { session, task, manager, mine };
 }
 

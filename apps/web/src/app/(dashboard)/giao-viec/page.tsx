@@ -1,10 +1,10 @@
 import { ListTodo } from "lucide-react";
 import { auth } from "@/lib/auth";
-import { isSystemAdmin } from "@/lib/rbac";
+import { canViewAllTasks, isSystemAdmin } from "@/lib/rbac";
 import { TaskBoard } from "@/components/tasks/TaskBoard";
 
 export default async function TasksPage({ searchParams }: { searchParams: { id?: string } }) {
-  const manager = isSystemAdmin(await auth());
+  const session = await auth();
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -16,7 +16,7 @@ export default async function TasksPage({ searchParams }: { searchParams: { id?:
           <p className="text-xs text-muted2">Mọi việc có hạn, có bằng chứng, có duyệt.</p>
         </div>
       </div>
-      <TaskBoard manager={manager} openId={searchParams.id ?? null} />
+      <TaskBoard manager={isSystemAdmin(session)} viewAll={canViewAllTasks(session)} openId={searchParams.id ?? null} />
     </div>
   );
 }

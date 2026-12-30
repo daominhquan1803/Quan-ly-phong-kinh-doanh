@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@hoanggia/db";
-import { isSystemAdmin, requireSession } from "@/lib/rbac";
+import { canViewAllTasks, requireSession } from "@/lib/rbac";
 import { TaskError, errorResponse } from "@/lib/tasks-server";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
       include: { report: { select: { task: { select: { assigneeId: true } } } } },
     });
     const me = session.user.id;
-    if (!file || !(isSystemAdmin(session) || file.uploaderId === me || file.report?.task.assigneeId === me))
+    if (!file || !(canViewAllTasks(session) || file.uploaderId === me || file.report?.task.assigneeId === me))
       throw new TaskError("Không tìm thấy file", 404);
     const inline = file.mimeType.startsWith("image/") || file.mimeType === "application/pdf";
     return new NextResponse(new Uint8Array(file.data), {

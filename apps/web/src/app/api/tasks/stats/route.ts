@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@hoanggia/db";
-import { isSystemAdmin, requireSession, requireSystemAdmin } from "@/lib/rbac";
+import { ForbiddenError, canViewAllTasks, isSystemAdmin, requireSession } from "@/lib/rbac";
 import { errorResponse, periodRange, statsByPerson } from "@/lib/tasks-server";
 
 export const dynamic = "force-dynamic";
 
-/** badge=1: số đỏ trên menu (ai cũng gọi được). Còn lại: bảng tổng hợp theo người (trưởng phòng). */
+/** badge=1: số đỏ trên menu (ai cũng gọi được). Còn lại: bảng tổng hợp theo người (trưởng phòng, tài khoản chỉ xem). */
 export async function GET(req: NextRequest) {
   try {
     const q = req.nextUrl.searchParams;
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
       });
       return NextResponse.json({ count });
     }
-    await requireSystemAdmin();
+    if (!canViewAllTasks(await requireSession())) throw new ForbiddenError("Không có quyền xem tổng hợp");
     const range = periodRange(q.get("period") ?? "week", q.get("date") ?? "");
     return NextResponse.json({ ...range, people: await statsByPerson(range, q.get("type") ?? undefined) });
   } catch (err) {

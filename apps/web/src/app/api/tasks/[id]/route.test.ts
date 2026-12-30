@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 const h = vi.hoisted(() => ({
   requireSession: vi.fn(),
   isSystemAdmin: vi.fn(),
+  canViewAllTasks: vi.fn(),
   findTask: vi.fn(),
   updateTasks: vi.fn(),
   createEvent: vi.fn(),
@@ -14,6 +15,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/rbac", () => ({
   requireSession: h.requireSession,
   isSystemAdmin: h.isSystemAdmin,
+  canViewAllTasks: h.canViewAllTasks,
   ForbiddenError: class extends Error {},
   UnauthorizedError: class extends Error {},
 }));
@@ -36,7 +38,7 @@ vi.mock("@/lib/tasks-server", async () => {
   return { ...actual, notifyTask: h.notifyTask };
 });
 
-import { PATCH } from "./route";
+import { GET, PATCH } from "./route";
 
 const patch = (body: unknown) =>
   PATCH(
@@ -70,6 +72,7 @@ describe("PATCH /api/tasks/[id] — duyệt báo cáo có ảnh không rõ ngày
     vi.clearAllMocks();
     h.requireSession.mockResolvedValue({ user: { id: "mgr1", name: "Đào Minh Quân" } });
     h.isSystemAdmin.mockReturnValue(true);
+    h.canViewAllTasks.mockReturnValue(true);
     h.findTask.mockResolvedValue(submittedTaskWithUnknownPhoto());
     h.updateTasks.mockResolvedValue({ count: 1 });
     h.createEvent.mockResolvedValue({});
@@ -104,5 +107,15 @@ describe("PATCH /api/tasks/[id] — duyệt báo cáo có ảnh không rõ ngày
         data: expect.objectContaining({ approved: false, reviewNote: "Chưa có xác nhận lần mua cuối" }),
       })
     );
+  });
+
+  it("tài khoản chỉ xem mở được việc của người khác nhưng không duyệt được", async () => {
+    h.isSystemAdmin.mockReturnValue(false);
+    h.canViewAllTasks.mockReturnValue(true);
+    const res = await GET(new NextRequest("http://test/api/tasks/t1"), { params: { id: "t1" } });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ manager: false, mine: false });
+    expect((await patch({ action: "approve" })).status).toBe(403);
+    expect(h.updateTasks).not.toHaveBeenCalled();
   });
 });
