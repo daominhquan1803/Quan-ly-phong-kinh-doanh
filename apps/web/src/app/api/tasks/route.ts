@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma, prisma } from "@hoanggia/db";
-import { isSystemAdmin, requireSession, requireSystemAdmin } from "@/lib/rbac";
+import { canViewAllTasks, requireSession, requireSystemAdmin } from "@/lib/rbac";
 import { ASSIGNEE_WHERE, createTask, errorResponse, listInclude, newTaskSchema, periodRange, toListItem } from "@/lib/tasks-server";
 
 export const dynamic = "force-dynamic";
 
-/** scope=mine (mặc định) | all (trưởng phòng). meta=1: kèm danh sách người làm + khách để giao việc. */
+/** scope=mine (mặc định) | all (trưởng phòng, tài khoản chỉ xem). meta=1: kèm danh sách người làm + khách để giao việc. */
 export async function GET(req: NextRequest) {
   try {
     const session = await requireSession();
-    const manager = isSystemAdmin(session);
+    const viewAll = canViewAllTasks(session);
     const q = req.nextUrl.searchParams;
 
     if (q.get("meta")) {
-      if (!manager) return NextResponse.json({ staff: [], customers: [] });
+      if (!viewAll) return NextResponse.json({ staff: [], customers: [] });
       const [staff, customers] = await Promise.all([
         prisma.user.findMany({ where: ASSIGNEE_WHERE, select: { id: true, name: true, zaloChatId: true }, orderBy: { name: "asc" } }),
         prisma.customer.findMany({ select: { id: true, customerName: true, customerCode: true }, orderBy: { customerName: "asc" } }),
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const all = manager && q.get("scope") === "all";
+    const all = viewAll && q.get("scope") === "all";
     const where: Prisma.TaskWhereInput = all ? {} : { assigneeId: session.user.id };
     if (all) {
       if (q.get("person")) where.assigneeId = q.get("person")!;

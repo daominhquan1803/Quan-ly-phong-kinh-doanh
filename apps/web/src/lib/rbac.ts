@@ -38,6 +38,11 @@ export function isSystemAdmin(session: { user: { role: string; accessLevel?: str
   return session?.user.role === "ADMIN" && (session.user.accessLevel ?? "FULL") === "FULL";
 }
 
+/** Xem toàn bộ Giao việc: quản trị hệ thống, và tài khoản chỉ xem (VIEWER; middleware chặn họ ghi). */
+export function canViewAllTasks(session: Parameters<typeof isSystemAdmin>[0]): boolean {
+  return isSystemAdmin(session) || (session?.user.role === "ADMIN" && session.user.accessLevel === "VIEWER");
+}
+
 export async function requireSystemAdmin() {
   const session = await requireSession();
   if (!isSystemAdmin(session)) throw new ForbiddenError("Chỉ quản trị hệ thống được thực hiện thao tác này");

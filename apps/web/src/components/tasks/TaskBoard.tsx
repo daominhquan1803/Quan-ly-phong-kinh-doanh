@@ -238,9 +238,9 @@ function Stats({ onPick }: { onPick: (person: string, period: string, date: stri
   );
 }
 
-export function TaskBoard({ manager, openId }: { manager: boolean; openId: string | null }) {
+export function TaskBoard({ manager, viewAll, openId }: { manager: boolean; viewAll: boolean; openId: string | null }) {
   const client = useQueryClient();
-  const [tab, setTab] = useState<Tab>(manager ? "review" : "mine");
+  const [tab, setTab] = useState<Tab>(manager ? "review" : viewAll ? "all" : "mine");
   const [open, setOpen] = useState(openId);
   const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState({ person: "", status: "", type: "", period: "", date: vnDay() });
@@ -257,7 +257,7 @@ export function TaskBoard({ manager, openId }: { manager: boolean; openId: strin
     enabled: tab !== "stats",
     refetchInterval: 60_000,
   });
-  const meta = useQuery({ queryKey: ["tasks", "meta"], queryFn: () => api<Meta>("/api/tasks?meta=1"), enabled: manager });
+  const meta = useQuery({ queryKey: ["tasks", "meta"], queryFn: () => api<Meta>("/api/tasks?meta=1"), enabled: viewAll });
 
   const tasks = [...(data?.tasks ?? [])].sort((a, b) =>
     tab === "mine"
@@ -266,7 +266,7 @@ export function TaskBoard({ manager, openId }: { manager: boolean; openId: strin
         ? (a.submittedAt ?? "").localeCompare(b.submittedAt ?? "")
         : b.dueAt.localeCompare(a.dueAt)
   );
-  const tabs: [Tab, string][] = manager
+  const tabs: [Tab, string][] = viewAll
     ? [["review", "Chờ duyệt"], ["all", "Tất cả việc"], ["stats", "Tổng hợp"]]
     : [["mine", "Việc của tôi"]];
   const late = tasks.filter((t) => isOverdue(t)).length;
