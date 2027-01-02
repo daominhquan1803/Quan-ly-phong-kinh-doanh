@@ -13,6 +13,7 @@ vi.mock("@hoanggia/db", () => ({
 }));
 vi.mock("./kpi-metrics", () => ({ getKpiMonthlyReport: h.sales }));
 vi.mock("./admin-kpi", () => ({ getAdminKpi: h.admin }));
+vi.mock("./head-kpi", () => ({ getHeadKpi: vi.fn().mockResolvedValue(null) }));
 
 import { collectWarnings, getKpiForMonth, lockMonth, reopenMonth, assertMonthOpen, type KpiData } from "./kpi-snapshot";
 
