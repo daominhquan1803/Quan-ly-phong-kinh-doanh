@@ -53,6 +53,7 @@ export const NAV_ITEMS = [
   { href: "/defects", label: "Báo cáo hàng lỗi", icon: AlertTriangle, adminOnly: false, group: "Giao hàng & thu tiền" },
   { href: "/targets", label: "Kế hoạch kinh doanh", icon: Target, adminOnly: false, group: "Kế hoạch & đánh giá" },
   { href: "/kpi", label: "Đánh giá KPI", icon: Award, adminOnly: false, group: "Kế hoạch & đánh giá" },
+  { href: "/kpi-head", label: "KPI Trưởng phòng", icon: Award, adminOnly: true, group: "Kế hoạch & đánh giá" },
   { href: "/kpi-admin", label: "KPI Admin", icon: ClipboardCheck, adminOnly: false, group: "Kế hoạch & đánh giá" },
   { href: "/reports", label: "Báo cáo", icon: FileBarChart, adminOnly: false, group: "Kế hoạch & đánh giá" },
   { href: "/admin/users", label: "Nhân viên", icon: Users, adminOnly: true, group: "Hệ thống" },

@@ -1,6 +1,7 @@
 import { prisma } from "@hoanggia/db";
 import { getKpiMonthlyReport, type KpiMonthlyReportRow } from "./kpi-metrics";
 import { getAdminKpi } from "./admin-kpi";
+import { getHeadKpi, type HeadKpi } from "./head-kpi";
 
 export type AdminKpi = Awaited<ReturnType<typeof getAdminKpi>>;
 /** Dạng đã qua JSON: các trường ngày trong `kpi` là chuỗi ISO. */
@@ -9,6 +10,8 @@ export type KpiData = {
   sales: KpiMonthlyReportRow[];
   admins: { adminId: string; adminName: string; kpi: AdminKpi }[];
   notes: Record<string, string>;
+  /** KPI trưởng phòng — bản chốt trước 01/2027 không có. */
+  head?: HeadKpi | null;
 };
 export type LockInfo = { version: number; lockedAt: string; lockedByName: string };
 
@@ -31,7 +34,7 @@ export async function loadLiveData(year: number, month: number): Promise<KpiData
     Promise.all(admins.map(async (a) => ({ adminId: a.id, adminName: a.name, kpi: await getAdminKpi(year, month, a.id) }))),
     prisma.kpiReviewNote.findMany({ where: { year, month }, select: { userId: true, note: true } }),
   ]);
-  const data: KpiData = { schema: 1, sales, admins: adminKpis, notes: Object.fromEntries(notes.map((n) => [n.userId, n.note])) };
+  const data: KpiData = { schema: 1, sales, admins: adminKpis, notes: Object.fromEntries(notes.map((n) => [n.userId, n.note])), head: await getHeadKpi(year, month, sales) };
   return JSON.parse(JSON.stringify(data)) as KpiData;
 }
 
