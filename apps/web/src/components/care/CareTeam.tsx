@@ -19,6 +19,7 @@ import { CareEvaluation, SpotChecks } from "./CareEvaluation";
 import { UnassignedPanel } from "./UnassignedPanel";
 import { TransferPanel } from "./TransferPanel";
 import { PhotoThumbs } from "./CarePhotos";
+import { IssueReport } from "./IssueReport";
 
 const card = "rounded-2xl border border-gray-200/30 p-4";
 const KIND_LABEL = { ISSUE: "Có vấn đề", LOST: "Đã chuyển NCC khác", NO_CONTACT: "Không liên lạc được nhiều lần" } as const;
@@ -36,6 +37,13 @@ const OUTCOME_TONE: Record<string, string> = {
 const todayYmd = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 const money = (n: number) => `${Math.round(n / 1e6).toLocaleString("vi-VN")} tr`;
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
+
+const vnDay = (d: string | number) => new Date(new Date(d).getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+type Progress = CareTeamReport["issues"][number]["progress"];
+const overdue = (p: Progress) => !!p?.followUpAt && vnDay(p.followUpAt) < vnDay(Date.now());
+const progressStyle = (p: Progress) => (!p || overdue(p) ? "text-alert" : "text-amber-400");
+const progressLabel = (p: Progress) =>
+  !p ? "Chưa báo cáo" : `${overdue(p) ? "Quá hẹn" : "Đang xử lý"}${p.followUpAt ? ` · hẹn ${formatDateVN(p.followUpAt).slice(0, 5)}` : ""}`;
 
 function Stat({ label, value, sub, tone }: { label: string; value: string | number; sub?: string; tone?: "bad" | "good" }) {
   return (
@@ -82,6 +90,7 @@ function SectionHead({ icon, title, count, right }: { icon: React.ReactNode; tit
 export function CareTeam({ onOpenCustomer, canVerify }: { onOpenCustomer: (customerId: string) => void; canVerify: boolean }) {
   const [date, setDate] = useState(todayYmd());
   const [fIssues, setFIssues] = useState("");
+  const [openIssue, setOpenIssue] = useState<string | null>(null);
   const [fRisks, setFRisks] = useState("");
   const [fFollow, setFFollow] = useState("");
   const [fSeason, setFSeason] = useState("");
@@ -229,7 +238,16 @@ export function CareTeam({ onOpenCustomer, canVerify }: { onOpenCustomer: (custo
                         {i.kind === "ISSUE" && i.issueType ? ` · ${ISSUE_TYPE_LABEL[i.issueType as keyof typeof ISSUE_TYPE_LABEL] ?? i.issueType}` : ""}
                       </p>
                       <p className="text-[11px] text-muted-foreground">{i.days === 0 ? "hôm nay" : `${i.days} ngày chưa xử lý`}</p>
+                      <button
+                        type="button"
+                        aria-expanded={openIssue === i.customerId}
+                        onClick={() => setOpenIssue(openIssue === i.customerId ? null : i.customerId)}
+                        className={cn("mt-1 rounded-full border border-gray-200/40 px-2.5 py-0.5 text-[11px] hover:bg-white/5", progressStyle(i.progress))}
+                      >
+                        {progressLabel(i.progress)}
+                      </button>
                     </div>
+                    {openIssue === i.customerId && <IssueReport issue={i} onDone={() => setOpenIssue(null)} />}
                   </div>
                 ))}
               </div>

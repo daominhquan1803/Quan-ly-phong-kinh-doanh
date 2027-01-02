@@ -16,7 +16,7 @@ export async function GET() {
     const range = lastWeekRangeVN();
     const weekKey = new Date(range.from + 7 * 3600_000).toISOString().slice(0, 10);
     const logs = await prisma.customerCareLog.findMany({
-      where: { createdAt: { gte: new Date(range.from), lt: new Date(range.to + DAY) }, outcome: { not: "NO_CONTACT" }, employee: { role: "SALES" } },
+      where: { createdAt: { gte: new Date(range.from), lt: new Date(range.to + DAY) }, outcome: { notIn: ["NO_CONTACT", "IN_PROGRESS"] }, employee: { role: "SALES" } },
       select: {
         id: true,
         employeeId: true,

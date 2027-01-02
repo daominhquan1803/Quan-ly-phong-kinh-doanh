@@ -1,0 +1,1 @@
+ALTER TYPE "CareOutcome" ADD VALUE 'IN_PROGRESS';

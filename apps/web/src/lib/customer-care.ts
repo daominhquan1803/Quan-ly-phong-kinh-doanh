@@ -5,9 +5,9 @@
 import { z } from "zod";
 
 export const CARE_CHANNELS = ["CALL", "ZALO", "MEET"] as const;
-export const CARE_OUTCOMES = ["NORMAL", "UPCOMING_ORDER", "NEW_NEED", "ISSUE", "NO_CONTACT", "LOST", "RESOLVED", "PROSPECT"] as const;
+export const CARE_OUTCOMES = ["NORMAL", "UPCOMING_ORDER", "NEW_NEED", "ISSUE", "NO_CONTACT", "LOST", "RESOLVED", "PROSPECT", "IN_PROGRESS"] as const;
 /** Kết quả bắt buộc ghi chú: có vấn đề (vấn đề gì), mất khách (vì sao), đã xử lý xong (xử lý thế nào). */
-export const NOTE_REQUIRED: readonly string[] = ["ISSUE", "LOST", "RESOLVED"];
+export const NOTE_REQUIRED: readonly string[] = ["ISSUE", "LOST", "RESOLVED", "IN_PROGRESS"];
 export const ISSUE_TYPES = ["PRICE", "QUALITY", "DELIVERY", "DEBT", "OTHER"] as const;
 export const VALUE_BANDS = ["LT20", "20_100", "GT100"] as const;
 
@@ -24,6 +24,7 @@ export const CARE_OUTCOME_LABEL: Record<CareOutcomeKey, string> = {
   LOST: "Đã chuyển NCC khác",
   RESOLVED: "Đã xử lý xong vấn đề",
   PROSPECT: "Đang xin thông tin, chưa mua",
+  IN_PROGRESS: "Đang xử lý vấn đề",
 };
 export const ISSUE_TYPE_LABEL: Record<(typeof ISSUE_TYPES)[number], string> = {
   PRICE: "Giá",
@@ -43,8 +44,8 @@ export const MAX_CARE_PHOTOS = 3;
 
 /** Trưởng phòng đánh dấu "Ảnh không có ngày" (care_spot_checks.result): lần ghi không tính vào số chạm và KPI. */
 export const NO_DATE = "NO_DATE";
-/** Điều kiện Prisma: chỉ lấy lần ghi ĐƯỢC TÍNH. */
-export const COUNTED_LOG = { OR: [{ spotCheck: { is: null } }, { spotCheck: { is: { result: { not: NO_DATE } } } }] };
+/** Điều kiện Prisma: chỉ lấy lần ghi ĐƯỢC TÍNH (báo cáo tiến độ IN_PROGRESS không phải lần chăm sóc). */
+export const COUNTED_LOG = { OR: [{ spotCheck: { is: null } }, { spotCheck: { is: { result: { not: NO_DATE } } } }], NOT: { outcome: "IN_PROGRESS" as const } };
 
 /** Số ngày tự hẹn gọi lại khi "Không liên lạc được". */
 export const NO_CONTACT_RETRY_DAYS = 3;
@@ -64,9 +65,15 @@ export const careLogSchema = z
     /** Id ảnh đã tải lên (/api/customer-care/photos) — ít nhất 1 ảnh. */
     contactId: z.string().min(1).optional().nullable(),
     nextAction: z.object({ content: z.string().trim().min(1, "Nhập việc tiếp theo").max(1000), dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Chọn hạn việc tiếp theo") }).optional().nullable(),
-    photoIds: z.array(z.string().min(1)).min(1, "Đính kèm ít nhất 1 ảnh minh chứng (tin nhắn Zalo, cuộc gọi hoặc ảnh gặp khách)").max(MAX_CARE_PHOTOS, `Tối đa ${MAX_CARE_PHOTOS} ảnh`),
+    photoIds: z.array(z.string().min(1)).max(MAX_CARE_PHOTOS, `Tối đa ${MAX_CARE_PHOTOS} ảnh`),
   })
   .superRefine((v, ctx) => {
+    if (v.outcome !== "IN_PROGRESS" && v.photoIds.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["photoIds"], message: "Đính kèm ít nhất 1 ảnh minh chứng (tin nhắn Zalo, cuộc gọi hoặc ảnh gặp khách)" });
+    }
+    if (v.outcome === "IN_PROGRESS" && !v.followUpDays) {
+      ctx.addIssue({ code: "custom", path: ["followUpDays"], message: "Chọn ngày hẹn làm tiếp" });
+    }
     if (v.outcome === "ISSUE" && !v.issueType) {
       ctx.addIssue({ code: "custom", path: ["issueType"], message: "Chọn lý do có vấn đề" });
     }
@@ -74,7 +81,7 @@ export const careLogSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["note"],
-        message: v.outcome === "RESOLVED" ? "Ghi rõ đã xử lý thế nào" : v.outcome === "LOST" ? "Ghi rõ vì sao khách chuyển NCC khác" : "Ghi rõ vấn đề của khách",
+        message: v.outcome === "RESOLVED" || v.outcome === "IN_PROGRESS" ? "Ghi rõ đã xử lý thế nào" : v.outcome === "LOST" ? "Ghi rõ vì sao khách chuyển NCC khác" : "Ghi rõ vấn đề của khách",
       });
     }
     if (v.outcome === "UPCOMING_ORDER" && !v.expectedMonth) {
