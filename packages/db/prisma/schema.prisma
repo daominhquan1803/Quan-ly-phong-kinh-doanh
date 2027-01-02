@@ -1873,6 +1873,7 @@ enum CareOutcome {
   LOST // đã chuyển nhà cung cấp khác
   RESOLVED // đã xử lý xong vấn đề trước đó (bắt buộc ghi cách xử lý) — chỉ RESOLVED mới đóng vấn đề ISSUE
   PROSPECT // khách mới, đang xin thông tin, chưa mua hàng
+  IN_PROGRESS // báo cáo tiến độ xử lý vấn đề: không tính là lần chăm sóc, không đóng vấn đề
 }
 
 model Notification {

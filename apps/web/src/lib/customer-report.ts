@@ -163,7 +163,7 @@ export async function buildCustomerReport(options: { employeeId?: string; custom
       ORDER BY coalesce("customerCode", "customerName"), "orderDate" DESC NULLS LAST`,
     prisma.quoteRequest.findMany({ select: { customerName: true } }),
     prisma.customerCareLog.findMany({
-      where: { customerId: { in: ids } },
+      where: { customerId: { in: ids }, outcome: { not: "IN_PROGRESS" } },
       orderBy: { createdAt: "desc" },
       select: { customerId: true, outcome: true, issueType: true, note: true, createdAt: true },
     }),

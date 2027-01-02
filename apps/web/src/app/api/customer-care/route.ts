@@ -4,6 +4,7 @@ import { requireSession, UnauthorizedError } from "@/lib/rbac";
 import { careLogSchema, normalizeCareLog } from "@/lib/customer-care";
 import { canEditKey, ymdToDate } from "@/lib/key-account";
 import { lostMessages } from "@/lib/customer-care-alerts";
+import { openProblem } from "@/lib/customer-care-team";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +68,13 @@ export async function POST(req: NextRequest) {
     const isKey = customer.keyAccounts.length > 0;
     const { nextAction, outcome, contactId } = parsed.data;
     const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
-    if (isKey) {
+    // Báo cáo tiến độ: chỉ khi đang có vấn đề mở; không phải lần chăm sóc nên không đòi người liên hệ / việc tiếp theo.
+    const progress = outcome === "IN_PROGRESS";
+    if (progress) {
+      const history = await prisma.customerCareLog.findMany({ where: { customerId: customer.id }, orderBy: { createdAt: "desc" }, select: { outcome: true } });
+      if (!openProblem(history)) return bad("Khách không còn vấn đề đang mở");
+    }
+    if (isKey && !progress) {
       if (!nextAction) return bad("Khách trọng điểm: nhập việc tiếp theo và hạn");
       if (outcome !== "NO_CONTACT") {
         if (!contactId) return bad("Khách trọng điểm: chọn người đã liên hệ");
@@ -76,10 +83,10 @@ export async function POST(req: NextRequest) {
     }
     if (contactId && !(await prisma.customerContact.count({ where: { id: contactId, customerId: customer.id } }))) return bad("Người liên hệ không thuộc khách này");
     const data = normalizeCareLog(parsed.data, new Date());
-    if (isKey) data.followUpAt = ymdToDate(nextAction!.dueDate);
+    if (isKey && !progress) data.followUpAt = ymdToDate(nextAction!.dueDate);
     const log = await prisma.$transaction(async (tx) => {
       const created = await tx.customerCareLog.create({ data: { ...data, employeeId: session.user.id, photos: { connect: photoIds.map((id) => ({ id })) } } });
-      if (isKey) await tx.keyAction.create({ data: { customerId: customer.id, content: nextAction!.content, assigneeId: session.user.id, dueDate: ymdToDate(nextAction!.dueDate) } });
+      if (isKey && !progress) await tx.keyAction.create({ data: { customerId: customer.id, content: nextAction!.content, assigneeId: session.user.id, dueDate: ymdToDate(nextAction!.dueDate) } });
       return created;
     });
     if (log.outcome === "LOST") {

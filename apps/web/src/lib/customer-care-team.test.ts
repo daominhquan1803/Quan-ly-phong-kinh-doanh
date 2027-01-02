@@ -1,3 +1,4 @@
+import { careLogSchema, COUNTED_LOG } from "./customer-care";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const h = vi.hoisted(() => ({
@@ -162,5 +163,20 @@ describe("getCareDetails (chọn ngày riêng cho Chi tiết chăm sóc)", () =>
     const where = h.logs.mock.lastCall![0].where.createdAt;
     expect(where.gte).toEqual(at("2026-10-17T00:00:00"));
     expect(where.lt).toEqual(at("2026-10-18T00:00:00"));
+  });
+});
+describe("báo cáo tiến độ IN_PROGRESS", () => {
+  it("không đóng và không che vấn đề đang mở", () => {
+    expect(openProblem([{ outcome: "IN_PROGRESS" }, { outcome: "ISSUE" }])).toEqual({ kind: "ISSUE", index: 1 });
+    expect(openProblem([{ outcome: "IN_PROGRESS" }, { outcome: "LOST" }])).toEqual({ kind: "LOST", index: 1 });
+    expect(openProblem([{ outcome: "IN_PROGRESS" }, { outcome: "NO_CONTACT" }, { outcome: "NO_CONTACT" }])).toEqual({ kind: "NO_CONTACT", index: 1 });
+    expect(openProblem([{ outcome: "RESOLVED" }, { outcome: "IN_PROGRESS" }, { outcome: "ISSUE" }])).toBeNull();
+  });
+  it("không cần ảnh nhưng cần ngày hẹn; đã xử lý xong vẫn cần ảnh", () => {
+    const base = { customerId: "c", channel: "CALL", outcome: "IN_PROGRESS", note: "đã gọi", photoIds: [] };
+    expect(careLogSchema.safeParse({ ...base, followUpDays: 3 }).success).toBe(true);
+    expect(careLogSchema.safeParse(base).success).toBe(false);
+    expect(careLogSchema.safeParse({ ...base, outcome: "RESOLVED" }).success).toBe(false);
+    expect(COUNTED_LOG.NOT).toEqual({ outcome: "IN_PROGRESS" });
   });
 });

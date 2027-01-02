@@ -61,6 +61,8 @@ export interface TeamIssue {
   since: string;
   days: number;
   loggedBy: string;
+  /** Báo cáo tiến độ mới nhất sau khi phát sinh vấn đề; null = chưa báo cáo. */
+  progress: { followUpAt: string | null } | null;
 }
 
 export interface CareTeamReport {
@@ -145,7 +147,7 @@ export async function getCareDetails(options: { date?: string; onlyEmployeeId?: 
   const [sales, logs] = await Promise.all([
     prisma.user.findMany({ where: { active: true, OR: [{ role: "SALES" }, { customers: { some: {} } }], ...(only ? { id: only } : {}) }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.customerCareLog.findMany({
-      where: { createdAt: { gte: dayStart, lt: new Date(dayStart.getTime() + DAY) }, ...(only ? { employeeId: only } : {}) },
+      where: { outcome: { not: "IN_PROGRESS" }, createdAt: { gte: dayStart, lt: new Date(dayStart.getTime() + DAY) }, ...(only ? { employeeId: only } : {}) },
       select: DETAIL_SELECT,
       orderBy: { createdAt: "desc" },
     }),
@@ -179,7 +181,8 @@ export function openProblem(logsDesc: { outcome: string }[]): { kind: TeamIssue[
   if (issueIdx >= 0 && logsDesc[issueIdx].outcome === "ISSUE") return { kind: "ISSUE", index: issueIdx };
   const lostIdx = logsDesc.findIndex((l) => l.outcome === "LOST" || CONTACTED.has(l.outcome));
   if (lostIdx >= 0 && logsDesc[lostIdx].outcome === "LOST") return { kind: "LOST", index: lostIdx };
-  if (logsDesc.length >= 2 && logsDesc[0].outcome === "NO_CONTACT" && logsDesc[1].outcome === "NO_CONTACT") return { kind: "NO_CONTACT", index: 0 };
+  const [a, b] = logsDesc.filter((l) => l.outcome !== "IN_PROGRESS");
+  if (a?.outcome === "NO_CONTACT" && b?.outcome === "NO_CONTACT") return { kind: "NO_CONTACT", index: logsDesc.indexOf(a) };
   return null;
 }
 /** `onlyEmployeeId` = phạm vi SALES (chỉ thấy số liệu của mình); bỏ trống = cả phòng (ADMIN). */
@@ -199,7 +202,7 @@ export async function getCareTeamReport(options: { date?: string; onlyEmployeeId
     }),
     getCareOverview({ onlyEmployeeId: only }, now),
     prisma.customerCareLog.findMany({
-      where: { createdAt: { gte: monthStart < weekStart ? monthStart : weekStart, lt: dayEnd }, ...(only ? { employeeId: only } : {}) },
+      where: { outcome: { not: "IN_PROGRESS" }, createdAt: { gte: monthStart < weekStart ? monthStart : weekStart, lt: dayEnd }, ...(only ? { employeeId: only } : {}) },
       select: DETAIL_SELECT,
       orderBy: { createdAt: "desc" },
     }),
@@ -296,6 +299,7 @@ export async function getCareTeamReport(options: { date?: string; onlyEmployeeId
           issueType: true,
           note: true,
           createdAt: true,
+          followUpAt: true,
           customer: { select: { customerCode: true, customerName: true } },
           employee: { select: { name: true } },
         },
@@ -312,6 +316,7 @@ export async function getCareTeamReport(options: { date?: string; onlyEmployeeId
     if (!p) continue;
     const l = logsDesc[p.index];
     const emp = empByCustomer.get(customerId);
+    const report = logsDesc.slice(0, p.index).find((x) => x.outcome === "IN_PROGRESS");
     if (only && !emp) continue;
     issues.push({
       customerId,
@@ -325,6 +330,7 @@ export async function getCareTeamReport(options: { date?: string; onlyEmployeeId
       since: l.createdAt.toISOString(),
       days: Math.max(0, Math.floor((now.getTime() - l.createdAt.getTime()) / DAY)),
       loggedBy: l.employee.name,
+      progress: report ? { followUpAt: report.followUpAt?.toISOString() ?? null } : null,
     });
   }
   issues.sort((a, b) => (a.kind === b.kind ? b.days - a.days : a.kind === "LOST" ? -1 : b.kind === "LOST" ? 1 : a.kind === "ISSUE" ? -1 : 1));
